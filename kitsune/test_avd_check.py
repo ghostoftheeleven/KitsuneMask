@@ -1,7 +1,9 @@
 """Check AVD probes and the non-executable QA payload without contacting ADB."""
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 if __package__:
@@ -68,6 +70,22 @@ class EmulatorTests(unittest.TestCase):
                          ["adb", "-P", "5037", "-s", "emulator-5554"])
         with self.assertRaises(ValueError):
             Emulator("emulator-5554", 0)
+
+    @patch("time.sleep")
+    @patch("subprocess.check_output")
+    def test_short_transport_retry_keeps_target_and_rejects_failure(self, run, sleep):
+        device = Emulator("emulator-5554", 5243)
+        dropped = subprocess.CalledProcessError(255, "adb")
+        run.side_effect = [dropped, b"1\n"]
+        self.assertEqual(device.shell("getprop ro.kernel.qemu"), "1")
+        self.assertEqual(run.call_args_list[0], run.call_args_list[1])
+        sleep.assert_called_once_with(1)
+        for code, attempts in ((255, 3), (1, 1)):
+            run.reset_mock()
+            run.side_effect = subprocess.CalledProcessError(code, "adb")
+            with self.assertRaises(subprocess.CalledProcessError):
+                device.shell("getenforce")
+            self.assertEqual(run.call_count, attempts)
 
     def test_require_booted_emulator_and_enforcing(self):
         for key in ("getprop ro.kernel.qemu", "getprop sys.boot_completed", "getenforce"):

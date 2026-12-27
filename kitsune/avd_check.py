@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import zipfile
 
 
@@ -30,7 +31,16 @@ class Emulator:
         self.command = ["adb", "-P", str(server_port), "-s", serial]
 
     def read(self, *args):
-        return subprocess.check_output(self.command + list(args), timeout=45)
+        # Older AOSP emulators sometimes drop a single shell transport after
+        # a reboot. Only retry that read, always on the same explicit serial.
+        cmd = self.command + list(args)
+        for attempt in range(3):
+            try:
+                return subprocess.check_output(cmd, timeout=45)
+            except subprocess.CalledProcessError as error:
+                if error.returncode != 255 or attempt == 2:
+                    raise
+                time.sleep(1)
 
     def shell(self, command):
         return self.read("shell", command).decode("utf-8").strip()
