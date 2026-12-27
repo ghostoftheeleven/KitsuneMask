@@ -10,6 +10,7 @@ import android.os.Build.VERSION.SDK_INT
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toIcon
 import com.topjohnwu.magisk.core.AppContext
+import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.download.DownloadEngine
 import com.topjohnwu.magisk.core.download.Subject
@@ -24,6 +25,7 @@ object Notifications {
 
     private const val APP_UPDATED_ID = 4
     private const val APP_UPDATE_AVAILABLE_ID = 5
+    private const val REVIEW_ID = -7
 
     private const val UPDATE_CHANNEL = "update"
     private const val PROGRESS_CHANNEL = "progress"
@@ -105,6 +107,30 @@ object Notifications {
     }
 
     private const val SU_NOTIFICATION_TIMEOUT_MS = 3_000L
+
+    fun reviewDenial(text: String) {
+        if (!mgr.areNotificationsEnabled()) return
+        AppContext.apply {
+            val intent = selfLaunchIntent().putExtra(Const.Key.OPEN_SECTION, Const.Nav.SUPERUSER)
+            val pending = PendingIntent.getActivity(this, REVIEW_ID, intent, PendingIntent.FLAG_IMMUTABLE)
+            val builder = if (SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, SU_CHANNEL).setTimeoutAfter(60_000L)
+            } else {
+                Notification.Builder(this)
+            }
+            val notice = builder.setSmallIcon(R.drawable.ic_magisk_outline)
+                .setContentIntent(pending)
+                .setContentTitle(getString(R.string.kitsune_review_denied))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setVisibility(Notification.VISIBILITY_SECRET)
+                .setAutoCancel(true)
+                .build()
+            mgr.notify(REVIEW_ID, notice)
+        }
+    }
+
+    fun dismissReview() = mgr.cancel(REVIEW_ID)
 
     @SuppressLint("InlinedApi")
     fun suNotification(granted: Boolean, text: String) {

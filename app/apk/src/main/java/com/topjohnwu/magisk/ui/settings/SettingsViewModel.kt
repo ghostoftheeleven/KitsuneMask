@@ -18,6 +18,7 @@ import com.topjohnwu.magisk.core.utils.RootUtils
 import com.topjohnwu.magisk.ui.ThemeState
 import com.topjohnwu.magisk.ui.component.hasStrongBiometrics
 import com.topjohnwu.magisk.ui.navigation.Route
+import com.topjohnwu.magisk.view.Notifications
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +71,7 @@ class SettingsViewModel : BaseViewModel() {
             selectedMultiuserModeIndex = Config.suMultiuserMode,
             selectedNamespaceModeIndex = Config.suMntNamespaceMode,
             selectedNotificationModeIndex = Config.suNotification,
+            reviewDenials = Info.showSuperUser && Const.USER_ID == 0 && Config.reviewDenials,
             suRestrictEnabled = Config.suRestrict,
         ).withEnvironment()
     }
@@ -230,6 +232,13 @@ class SettingsViewModel : BaseViewModel() {
     fun setNotificationMode(index: Int) {
         Config.suNotification = index
         _uiState.update { it.copy(selectedNotificationModeIndex = index) }
+    }
+
+    fun setReviewDenials(enabled: Boolean) {
+        if (!Info.showSuperUser || Const.USER_ID != 0 || Info.isHeadlessSystemUser) return
+        Config.reviewDenials = enabled
+        if (!enabled) Notifications.dismissReview()
+        _uiState.update { it.copy(reviewDenials = enabled) }
     }
 
     fun setSuRestrict(enabled: Boolean) {

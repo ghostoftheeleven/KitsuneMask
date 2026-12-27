@@ -60,6 +60,7 @@ pub struct DbSettings {
     pub multiuser_mode: MultiuserMode,
     pub mnt_ns: MntNsMode,
     pub boot_count: i32,
+    pub kitsune_review: bool,
     pub denylist: bool,
     pub zygisk: bool,
 }
@@ -108,6 +109,7 @@ impl SqlTable for DbSettings {
                 self.multiuser_mode = MultiuserMode::from_i32(value).unwrap_or_default()
             }
             "mnt_ns" => self.mnt_ns = MntNsMode { repr: value },
+            "kitsune_review" => self.kitsune_review = value == 1,
             "denylist" => self.denylist = value != 0,
             "zygisk" => self.zygisk = value != 0,
             "bootloop" => self.boot_count = value,

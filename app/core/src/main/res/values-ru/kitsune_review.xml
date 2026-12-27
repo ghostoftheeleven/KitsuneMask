@@ -1,0 +1,7 @@
+<resources>
+    <string name="kitsune_review_title">Уведомлять о новых запросах</string>
+    <string name="kitsune_review_summary">Без правила приложение получает отказ. Владелец увидит уведомление с переходом в Superuser не чаще одного раза в минуту.</string>
+    <string name="kitsune_review_denied">Запрос прав суперпользователя отклонён</string>
+    <string name="kitsune_review_package">Для %1$s (UID %2$d) нет правила. Нажмите, чтобы открыть Superuser и проверить доступ.</string>
+    <string name="kitsune_review_shared">Несколько приложений используют UID %1$d. Проверьте их общий доступ в Superuser.</string>
+</resources>

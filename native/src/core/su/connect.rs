@@ -11,6 +11,21 @@ use std::fmt::Write;
 use std::os::unix::net::UCred;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, exit};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+// Bound background work even when many caller UIDs retry in a loop.
+fn review_available() -> bool {
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    let Ok(mut last) = LAST.try_lock() else {
+        return false;
+    };
+    if last.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) {
+        return false;
+    }
+    *last = Some(Instant::now());
+    true
+}
 
 fn app_process() -> Command {
     let mut cmd = Command::new("/system/bin/app_process");
@@ -174,7 +189,8 @@ impl MagiskD {
     }
 
     pub(super) fn notify_app(&self, cred: &UCred, info: &SuInfo, request: &SuRequest) {
-        if !info.settings.log && !info.settings.notify {
+        let review = info.review_denial && review_available();
+        if !review && !info.settings.log && !info.settings.notify {
             return;
         }
 
@@ -182,8 +198,16 @@ impl MagiskD {
             return;
         }
 
-        // Notify su usage to application
-        self.app_notify(cred, info, request);
+        if review {
+            // No command, PID or callback handle. The decision is final.
+            let uid = Extra {
+                key: "uid",
+                value: Int(info.uid),
+            };
+            self.exec_cmd("0", "review", &[uid]);
+        } else {
+            self.app_notify(cred, info, request);
+        }
 
         exit(0);
     }

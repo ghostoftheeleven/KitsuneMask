@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.widget.Toast
 import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Config
+import com.topjohnwu.magisk.core.Const
+import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.ktx.getLabel
@@ -20,6 +22,19 @@ object SuCallbackHandler {
 
     const val LOG = "log"
     const val NOTIFY = "notify"
+    const val REVIEW = "review"
+
+    fun review(context: Context, data: Bundle?) {
+        val uid = data?.getIntComp("uid", -1) ?: return
+        if (uid !in 10000..19999 || Const.USER_ID != 0 || Info.isHeadlessSystemUser) return
+        // A UID may belong to multiple packages. Never attribute a shared
+        // decision to an arbitrary app or display an untrusted app label.
+        val packages = context.packageManager.getPackagesForUid(uid) ?: return
+        val text = packages.singleOrNull()?.let {
+            context.getString(R.string.kitsune_review_package, it, uid)
+        } ?: context.getString(R.string.kitsune_review_shared, uid)
+        Notifications.reviewDenial(text)
+    }
 
     fun run(context: Context, action: String?, data: Bundle?) {
         data ?: return

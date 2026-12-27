@@ -50,6 +50,7 @@ data class SettingsUiState(
     val selectedMultiuserModeIndex: Int = 0,
     val selectedNamespaceModeIndex: Int = 0,
     val selectedNotificationModeIndex: Int = 0,
+    val reviewDenials: Boolean = false,
     val suRestrictEnabled: Boolean = false,
 
     // Active Modal Dialog

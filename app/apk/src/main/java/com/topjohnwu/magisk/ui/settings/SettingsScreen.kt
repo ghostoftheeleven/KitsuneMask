@@ -60,6 +60,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val requireAuth = rememberBiometricAuth()
     val enableCheckUpdate = rememberNotificationPermissionLauncher { viewModel.setCheckUpdate(true) }
+    val enableReview = rememberNotificationPermissionLauncher {
+        requireAuth { viewModel.setReviewDenials(true) }
+    }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshEnvironment()
@@ -95,6 +98,9 @@ fun SettingsScreen(
         onMultiuserModeSelected = viewModel::setMultiuserMode,
         onNamespaceModeSelected = viewModel::setNamespaceMode,
         onNotificationModeSelected = viewModel::setNotificationMode,
+        onToggleReview = { enabled ->
+            if (enabled) enableReview() else requireAuth { viewModel.setReviewDenials(false) }
+        },
         onToggleSuRestrict = viewModel::setSuRestrict,
         onDismissDialog = viewModel::dismissDialog,
         modifier = modifier,
@@ -124,6 +130,7 @@ fun SettingsContent(
     onMultiuserModeSelected: (Int) -> Unit,
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
+    onToggleReview: (Boolean) -> Unit,
     onToggleSuRestrict: (Boolean) -> Unit,
     onDismissDialog: () -> Unit,
     modifier: Modifier = Modifier,
@@ -220,6 +227,7 @@ fun SettingsContent(
                             onMultiuserModeSelected = onMultiuserModeSelected,
                             onNamespaceModeSelected = onNamespaceModeSelected,
                             onNotificationModeSelected = onNotificationModeSelected,
+                            onToggleReview = onToggleReview,
                             onToggleSuRestrict = onToggleSuRestrict,
                         )
                     }
@@ -471,6 +479,7 @@ private fun SuperuserSection(
     onMultiuserModeSelected: (Int) -> Unit,
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
+    onToggleReview: (Boolean) -> Unit,
     onToggleSuRestrict: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -544,6 +553,19 @@ private fun SuperuserSection(
             selectedIndex = uiState.selectedNotificationModeIndex,
             onSelectedIndexChange = onNotificationModeSelected
         )
+
+        if (uiState.isMultiuserSupported && uiState.isMultiuserEditable) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+            SettingsSwitch(
+                title = stringResource(CoreR.string.kitsune_review_title),
+                summary = stringResource(CoreR.string.kitsune_review_summary),
+                checked = uiState.reviewDenials,
+                onCheckedChange = onToggleReview
+            )
+        }
 
         // Restrict (version >= 30.1)
         if (uiState.isSuRestrictSupported) {

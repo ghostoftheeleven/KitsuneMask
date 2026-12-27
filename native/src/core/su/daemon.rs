@@ -1,5 +1,5 @@
 use super::db::RootSettings;
-use crate::daemon::{AID_APP_START, AID_ROOT, MagiskD, to_app_id, to_user_id};
+use crate::daemon::{AID_APP_END, AID_APP_START, AID_ROOT, MagiskD, to_app_id, to_user_id};
 use crate::db::{DbSettings, MultiuserMode};
 use crate::ffi::{SuPolicy, SuRequest, exec_root_shell};
 use crate::socket::IpcRead;
@@ -29,6 +29,7 @@ pub struct SuInfo {
     pub(super) uid: i32,
     pub(super) eval_uid: i32,
     pub(super) settings: RootSettings,
+    pub(super) review_denial: bool,
     cfg: DbSettings,
 }
 
@@ -178,11 +179,20 @@ impl MagiskD {
                 return Ok(SuInfo::allow(uid));
             }
 
-            // Finally, the SuInfo
+            // Only signal a default denial for an owner app. Never forward a
+            // work profile, headless user, explicit rule or unverified caller.
+            let review_denial = cfg.kitsune_review
+                && !self.is_headless
+                && mgr_uid >= 0
+                && (AID_APP_START..=AID_APP_END).contains(&uid)
+                && uid == eval_uid
+                && !settings.has_rule
+                && settings.policy == SuPolicy::Deny;
             Ok(SuInfo {
                 uid,
                 eval_uid,
                 settings,
+                review_denial,
                 cfg,
             })
         }();

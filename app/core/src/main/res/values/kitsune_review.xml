@@ -1,0 +1,7 @@
+<resources>
+    <string name="kitsune_review_title">Notify about new requests</string>
+    <string name="kitsune_review_summary">An app without a rule is denied. Show the owner a notification to review access in Superuser, at most once per minute.</string>
+    <string name="kitsune_review_denied">Superuser request denied</string>
+    <string name="kitsune_review_package">%1$s (UID %2$d) has no rule. Tap to open Superuser and review access.</string>
+    <string name="kitsune_review_shared">Several apps share UID %1$d. Review them together in Superuser.</string>
+</resources>

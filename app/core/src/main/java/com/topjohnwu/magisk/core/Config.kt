@@ -23,6 +23,7 @@ object Config : PreferenceConfig, DBConfig {
         const val SU_MULTIUSER_MODE = "multiuser_mode"
         const val SU_MNT_NS = "mnt_ns"
         const val SU_BIOMETRIC = "su_biometric"
+        const val KITSUNE_REVIEW = "kitsune_review"
         const val ZYGISK = "zygisk"
         const val BOOTLOOP = "bootloop"
 
@@ -117,6 +118,7 @@ object Config : PreferenceConfig, DBConfig {
 
     var zygisk by dbSettings(Key.ZYGISK, Info.isEmulator)
     var suNotification by preferenceStrInt(Key.SU_NOTIFICATION, Value.NOTIFICATION_TOAST)
+    var reviewDenials by dbSettings(Key.KITSUNE_REVIEW, false)
     var suMntNamespaceMode by dbSettings(Key.SU_MNT_NS, Value.NAMESPACE_MODE_REQUESTER)
     var suMultiuserMode by dbSettings(Key.SU_MULTIUSER_MODE, Value.MULTIUSER_MODE_OWNER_ONLY)
     private val authSetting by lazy { SuAuthSettings(settingsDB, Key.SU_BIOMETRIC) }

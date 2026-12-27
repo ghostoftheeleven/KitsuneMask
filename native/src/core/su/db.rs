@@ -17,10 +17,12 @@ pub struct RootSettings {
     pub policy: SuPolicy,
     pub log: bool,
     pub notify: bool,
+    pub has_rule: bool,
 }
 
 impl SqlTable for RootSettings {
     fn on_row(&mut self, columns: &[String], values: &DbValues) {
+        self.has_rule = true;
         for (i, column) in columns.iter().enumerate() {
             let val = values.get_int(i as i32);
             match column.as_str() {
