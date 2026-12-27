@@ -2,6 +2,11 @@
 out
 *.zip
 *.jks
+*.p12
+*.keystore
+*.pfx
+/.kitsune-signing/
+/release.prop
 *.apk
 *.log
 __pycache__/

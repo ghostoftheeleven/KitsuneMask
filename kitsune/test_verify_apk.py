@@ -37,6 +37,11 @@ class PackageTests(unittest.TestCase):
     def test_complete(self):
         self.check()
 
+    def test_missing_native_certificate(self):
+        with self.assertRaisesRegex(ValueError, "Сертификат APK"):
+            verify_apk.check_payload(self.payload(), self.app_id, self.version, "31100",
+                                     verify_apk.ABIS, b"wrong certificate")
+
     def test_missing_component(self):
         with self.assertRaisesRegex(ValueError, "libinit-ld.so"):
             self.check(remove="lib/x86/libinit-ld.so")

@@ -1,7 +1,9 @@
-"""Check the local Kitsune debug build before emulator testing. Does not install it."""
+"""Validate a locally built Kitsune APK without installing it."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 import re
+import ssl
 import subprocess
 import sys
 import zipfile
@@ -19,7 +21,7 @@ def properties(text):
                 if "=" in line and not line.startswith("#"))
 
 
-def check_payload(path, app_id, version, code, abis):
+def check_payload(path, app_id, version, code, abis, certificate=None):
     with zipfile.ZipFile(path) as apk:
         names = set(apk.namelist())
         if len(names) != len(apk.infolist()) or apk.testzip():
@@ -43,32 +45,55 @@ def check_payload(path, app_id, version, code, abis):
             core = apk.read(f"lib/{abi}/libmagisk.so")
             if app_id.encode() not in core or version.encode() not in core:
                 raise ValueError(f"Старая сборка системной части для {abi}")
+            if certificate is not None and certificate not in core:
+                raise ValueError(f"Сертификат APK отсутствует в системной части для {abi}")
 
 
-def verify(path):
+def signer(path, expected_cert=None):
+    output = subprocess.check_output(
+        ["apksigner", "verify", "--verbose", "--print-certs-pem", str(path)], text=True
+    )
+    if not re.search(r"^Verified using v2 scheme .*: true$", output, re.MULTILINE):
+        raise ValueError("Отсутствует подпись APK Signature Scheme v2 для Android 7")
+    certs = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", output, re.S)
+    if len(certs) != 1 or "Number of signers: 1" not in output.splitlines():
+        raise ValueError("Ожидается единственный сертификат сборки")
+    cert = ssl.PEM_cert_to_DER_cert(certs[0])
+    digest = sha256(cert).hexdigest()
+    if expected_cert is not None and digest != expected_cert.lower().replace(":", ""):
+        raise ValueError("Отпечаток сертификата APK не соответствует ожидаемому")
+    return cert
+
+
+def verify(path, expected_cert=None):
     gradle = properties((ROOT / "app/gradle.properties").read_text())
     flags = properties((ROOT / "app/build/flags.prop").read_text())
     version = flags["version"]
     code = gradle["magisk.versionCode"]
+    manager_code = str(int(code) * 100 + int(gradle["magisk.kitsuneRevision"]))
     app_id = gradle["magisk.applicationId"]
     if app_id in ("com.topjohnwu.magisk", "io.github.huskydg.magisk"):
         raise ValueError("Нужен собственный идентификатор приложения")
-    subprocess.run(["apksigner", "verify", str(path)], check=True)
+    cert = signer(path, expected_cert)
     badging = subprocess.check_output(["aapt2", "dump", "badging", str(path)], text=True)
     package = dict(re.findall(r"(\w+)='([^']*)'", badging.splitlines()[0]))
-    if (package.get("name"), package.get("versionName"), package.get("versionCode")) != (app_id, version, code):
+    if (package.get("name"), package.get("versionName"), package.get("versionCode")) != (app_id, version, manager_code):
         raise ValueError("Идентификатор или версия приложения не совпадают с настройками сборки")
     if "application-label:'Kitsune Mask'" not in badging:
         raise ValueError("Неверная подпись ярлыка Kitsune Mask")
-    check_payload(path, app_id, version, code, ABIS)
-    print(f"Kitsune Mask {version} ({code}) · {app_id} · 4 ABI · подпись APK проверена")
+    release = "application-debuggable" not in badging.splitlines()
+    check_payload(path, app_id, version, code, ABIS, cert if release or expected_cert else None)
+    print(f"Kitsune Mask {version} ({manager_code}) · Magisk {code} · {app_id} · 4 ABI")
+    print(f"SHA-256 сертификата APK {sha256(cert).hexdigest()}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path, nargs="?", default=ROOT / "out/app-debug.apk")
+    parser.add_argument("--expected-cert", help="SHA-256 of the release signing certificate")
+    args = parser.parse_args()
     try:
-        verify(parser.parse_args().apk)
+        verify(args.apk, args.expected_cert)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         print(f"Проверка APK не пройдена — {error}", file=sys.stderr)
         return 1

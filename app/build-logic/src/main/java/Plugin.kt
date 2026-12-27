@@ -23,6 +23,13 @@ object Config {
     // Properties from gradle.properties, should always exist
     val applicationId: String get() = requireNotNull(get("magisk.applicationId"))
     val versionCode: Int get() = get("magisk.versionCode")!!.toInt()
+    // Keep the upstream version code in the daemon, module API and ZIP metadata.
+    val managerVersionCode: Int
+        get() {
+            val revision = requireNotNull(get("magisk.kitsuneRevision")).toInt()
+            require(revision in 1..99 && versionCode in 1..20_999_999)
+            return versionCode * 100 + revision
+        }
 }
 
 fun Project.rootFile(path: String): File {

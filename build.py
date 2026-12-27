@@ -283,21 +283,23 @@ def dump_flags_native():
     cert = b""
     if "keyStore" in config:
         ensure_jdk()
-        pem = cmd_out(
+        pem = subprocess.run(
             [
                 "keytool",
                 "-exportcert",
                 "-rfc",
                 "-keystore",
                 config["keyStore"],
-                "-storepass",
-                config["keyStorePass"],
+                "-storepass:env",
+                "KITSUNE_STORE_PASS",
                 "-alias",
                 config["keyAlias"],
-            ]
-        )
-        if pem:
-            cert = ssl.PEM_cert_to_DER_cert(pem)
+            ],
+            env={**os.environ, "KITSUNE_STORE_PASS": config["keyStorePass"]},
+            stdout=subprocess.PIPE,
+            check=True,
+        ).stdout.decode("ascii").strip()
+        cert = ssl.PEM_cert_to_DER_cert(pem)
 
     cert_hex = ", ".join(f"0x{b:02x}" for b in cert)
     rust_flag_txt = f'pub const MAGISK_VERSION: &str = "{config["version"]}";\n'
@@ -775,7 +777,6 @@ def load_config():
     base_tag = json.loads(Path("kitsune/upstream.json").read_text(encoding="utf-8"))["tag"]
     if not re.fullmatch(r"v[0-9]+(?:\.[0-9]+)+", base_tag):
         error("Invalid upstream release tag")
-    config["version"] = f"{base_tag[1:]}-kitsune.{commit_hash}"
     config["versionCode"] = 1000000
     config["outdir"] = "out"
 
@@ -790,8 +791,13 @@ def load_config():
 
     try:
         config["versionCode"] = int(config["versionCode"])
-    except ValueError:
-        error('Config error: "versionCode" is required to be an integer')
+        revision = int(config["kitsuneRevision"])
+    except (ValueError, KeyError):
+        error("Missing or invalid versionCode or kitsuneRevision")
+    if not 1 <= revision <= 99 or not 1 <= config["versionCode"] <= 20_999_999:
+        error("Invalid Kitsune revision or Magisk version code")
+    suffix = f"alpha.{revision}" if args.release else commit_hash or "dev"
+    config.setdefault("version", f"{base_tag[1:]}-kitsune.{suffix}")
 
     if not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+", config["applicationId"]):
         error("Invalid manager application ID")

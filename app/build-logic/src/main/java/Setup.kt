@@ -274,7 +274,7 @@ fun Project.setupMainApk() {
         defaultConfig {
             applicationId = Config.applicationId
             versionName = Config.version
-            versionCode = Config.versionCode
+            versionCode = Config.managerVersionCode
             ndk {
                 abiFilters += ABI_SUPPORT_LIST
                 debugSymbolLevel = "FULL"
