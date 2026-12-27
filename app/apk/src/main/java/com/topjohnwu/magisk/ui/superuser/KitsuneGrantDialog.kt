@@ -87,8 +87,11 @@ internal fun KitsuneGrantDialog(
     }
     AlertDialog(
         modifier = Modifier.motionEventSpy { event ->
-            val flags = MotionEvent.FLAG_WINDOW_IS_OBSCURED or
-                MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+            } else {
+                MotionEvent.FLAG_WINDOW_IS_OBSCURED
+            }
             if (!obscured && event.flags and flags != 0) {
                 obscured = true
                 Toast.makeText(context, R.string.kitsune_obscured, Toast.LENGTH_SHORT).show()

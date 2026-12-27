@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fill gaps in the v31.1 translation. Drop entries as upstream adds them. -->
+<resources>
+    <string name="back">Назад</string>
+    <string name="close">Закрыть</string>
+    <string name="denied">Отказано</string>
+    <string name="done_action">Действие модуля %1$s завершено</string>
+    <string name="download_dialog_msg">Полный пакет OTA или заводской образ</string>
+    <string name="download_dialog_title">Введите адрес образа</string>
+    <string name="download_googlebook_recovery_image">Скачать последний образ восстановления Googlebook</string>
+    <string name="download_pixel_factory_image">Скачать последний заводской образ Pixel</string>
+    <string name="granted">Разрешено</string>
+    <string name="log_save_failed">Не удалось сохранить журнал</string>
+    <string name="menu_sort">Сортировка</string>
+    <string name="module_action">Действие</string>
+    <string name="no_usb_drive_found">USB-накопитель не найден. Подключите его и повторите попытку.</string>
+    <string name="notification">Уведомление</string>
+    <string name="output_destination">Куда сохранить результат</string>
+    <string name="patch_image">Исправить прошивку или образ</string>
+    <string name="patch_image_msg">Поддерживаемые форматы и результат обработки\n• <b>Образ загрузки или восстановления (.img)</b> — исправленный boot, init_boot или recovery в формате .img\n• <b>Обновление OTA или заводская прошивка (.zip, payload.bin)</b> — извлечённый и исправленный образ .img\n• <b>Прошивка Odin (.tar)</b> — архив .tar с исправленным образом\n• <b>Образ восстановления Googlebook (.bin, .zip)</b> — файл .bin или запись на USB-накопитель</string>
+    <string name="reboot_safe_mode">Безопасный режим</string>
+    <string name="restrict">Ограничить</string>
+    <string name="running_exit_msg">Выйти сейчас? Текущая операция может прерваться.</string>
+    <string name="running_exit_title">Операция ещё выполняется</string>
+    <string name="save_to_file">Сохранить в файл</string>
+    <string name="select_from_storage">Выбрать файл на устройстве</string>
+    <string name="settings_su_restrict_summary">По умолчанию ограничивать права новых приложений с доступом суперпользователя. Большинство таких приложений перестанет работать. Включайте только при необходимости.</string>
+    <string name="settings_su_restrict_title">Ограничить возможности суперпользователя</string>
+    <string name="settings_update_debug">Отладочные сборки</string>
+    <string name="sort_by_install_time">По дате установки</string>
+    <string name="sort_by_name">По названию</string>
+    <string name="sort_by_package_name">По имени пакета</string>
+    <string name="sort_by_update_time">По дате обновления</string>
+    <string name="sort_reverse">В обратном порядке</string>
+    <string name="su_legacy_cmd">Обнаружена неподдерживаемая команда</string>
+    <string name="su_notification_channel">Уведомления суперпользователя</string>
+    <string name="su_notification_denied_title">В доступе суперпользователя отказано</string>
+    <string name="su_notification_granted_title">Доступ суперпользователя предоставлен</string>
+    <string name="superuser_grant">Предоставить права суперпользователя</string>
+    <string name="usb_overwrite_warning">Все данные на выбранном USB-накопителе будут удалены без возможности восстановления.</string>
+</resources>

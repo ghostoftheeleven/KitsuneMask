@@ -12,6 +12,8 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 def messages(directory):
     result = {}
     for file in sorted((RES / directory).glob("kitsune*.xml")):
+        if file.name == "kitsune_upstream.xml":
+            continue
         for resource in ElementTree.parse(file).getroot():
             if resource.get("translatable") == "false":
                 continue
@@ -24,6 +26,27 @@ def messages(directory):
 
 
 class ResourceTests(unittest.TestCase):
+    def test_upstream_russian_supplement(self):
+        def strings(directory, supplement=False):
+            return {
+                entry.attrib["name"]: "".join(entry.itertext())
+                for file in (RES / directory).glob("*.xml")
+                if (file.name == "kitsune_upstream.xml") == supplement
+                for entry in ElementTree.parse(file).getroot().findall("string")
+                if entry.get("translatable") != "false"
+            }
+
+        english = strings("values")
+        russian = strings("values-ru")
+        extras = strings("values-ru", supplement=True)
+        # A future upstream translation must replace its local equivalent.
+        self.assertEqual(english.keys() - russian.keys(), extras.keys())
+        for name, value in extras.items():
+            with self.subTest(name=name):
+                self.assertRegex(value, "[а-яА-ЯёЁ]")
+                self.assertEqual(sorted(re.findall(r"%\d+\$[a-zA-Z]", english[name])),
+                                 sorted(re.findall(r"%\d+\$[a-zA-Z]", value)))
+
     def test_localized_kitsune_messages(self):
         default = messages("values")
         self.assertIn("kitsune_notice", default)
