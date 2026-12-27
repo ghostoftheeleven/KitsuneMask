@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.core
 
+import android.os.Build
 import androidx.core.content.edit
 import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.model.ColorMode
@@ -118,7 +119,8 @@ object Config : PreferenceConfig, DBConfig {
             LocaleSetting.instance.setLocale(value)
         }
 
-    var zygisk by dbSettings(Key.ZYGISK, Info.isEmulator)
+    // Match the API 24 SDK emulator fallback in native/src/core/db.rs.
+    var zygisk by dbSettings(Key.ZYGISK, Info.isEmulator && Build.VERSION.SDK_INT > 24)
     var suNotification by preferenceStrInt(Key.SU_NOTIFICATION, Value.NOTIFICATION_TOAST)
     var confirmationTimeout by preferenceStrInt(Key.SU_REQUEST_TIMEOUT, GrantConfirmation.DEFAULT)
     var reviewDenials by dbSettings(Key.KITSUNE_REVIEW, false)

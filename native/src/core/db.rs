@@ -233,6 +233,13 @@ impl MagiskD {
         .sql_result()
     }
 
+    // On the API 24 SDK image, warm boots can stall before system_server
+    // starts. Default to off there and always respect an explicit setting.
+    // Keep this fallback in sync with Config.kt.
+    fn default_zygisk(&self) -> bool {
+        self.is_emulator && self.sdk_int > 24
+    }
+
     pub fn get_db_setting(&self, key: DbEntryKey) -> i32 {
         if self.is_headless && key == DbEntryKey::SuMultiuserMode {
             return MultiuserMode::User as i32;
@@ -242,7 +249,7 @@ impl MagiskD {
             DbEntryKey::SuMultiuserMode => MultiuserMode::default() as i32,
             DbEntryKey::SuMntNs => MntNsMode::default().repr,
             DbEntryKey::DenylistConfig => 0,
-            DbEntryKey::ZygiskConfig => self.is_emulator as i32,
+            DbEntryKey::ZygiskConfig => self.default_zygisk() as i32,
             DbEntryKey::BootloopCount => 0,
             _ => -1,
         };
@@ -262,7 +269,7 @@ impl MagiskD {
 
     pub fn get_db_settings(&self) -> SqliteResult<DbSettings> {
         let mut cfg = DbSettings {
-            zygisk: self.is_emulator,
+            zygisk: self.default_zygisk(),
             ..Default::default()
         };
         self.db_exec_with_rows("SELECT * FROM settings", &[], &mut cfg)
