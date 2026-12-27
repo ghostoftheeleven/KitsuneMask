@@ -12,7 +12,9 @@ import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.data.magiskdb.PolicyDao
 import com.topjohnwu.magisk.core.ktx.concurrentMap
 import com.topjohnwu.magisk.core.ktx.getLabel
+import com.topjohnwu.magisk.core.model.su.GrantDuration
 import com.topjohnwu.magisk.core.model.su.SuPolicy
+import com.topjohnwu.magisk.core.R as CoreR
 import com.topjohnwu.magisk.core.su.SuEvents
 import com.topjohnwu.magisk.ui.component.AppSortBy
 import kotlinx.coroutines.CancellationException
@@ -59,6 +61,7 @@ data class SuGrantAppState(
     val info: SuGrantAppInfo,
     val isGranted: Boolean,
     val initiallyGranted: Boolean = isGranted,
+    val until: Long = 0L,
 )
 
 class SuperuserGrantViewModel(
@@ -136,53 +139,71 @@ class SuperuserGrantViewModel(
     fun setSortBy(s: AppSortBy) { _sortBy.value = s }
     fun toggleSortReverse() { _sortReverse.value = !_sortReverse.value }
 
-    fun toggleGrant(app: SuGrantAppState) {
-        // Toggle the current state rather than the one the UI captured: two quick taps can
-        // deliver the same item before it recomposes
+    private val writing = mutableSetOf<Int>()
+
+    // An old callback must never turn a revocation into a grant. A concrete
+    // duration is required for every grant, including an explicit "always".
+    fun setGrant(app: SuGrantAppState, duration: GrantDuration?) {
         val uid = app.info.uid
-        val target = _allApps.value.firstOrNull { it.info.uid == uid } ?: return
-        val willGrant = !target.isGranted
-        _allApps.update { apps ->
-            apps.map { current ->
-                if (current.info.uid == uid) {
-                    current.copy(isGranted = willGrant)
-                } else {
-                    current
-                }
-            }
-        }
+        val current = _allApps.value.firstOrNull { it.info == app.info } ?: return
+        val willGrant = duration != null
+        if (current.isGranted == willGrant || !writing.add(uid)) return
         viewModelScope.launch {
             try {
-                // Write in tap order: a grant takes two queries and a revoke one, so unordered
-                // writes could leave an app granted while it is shown as not granted
                 writeLock.withLock {
-                    withContext(Dispatchers.IO) {
-                        if (willGrant) {
-                            val existing = policyDB.fetch(uid)
-                            val suPolicy = existing ?: SuPolicy(uid)
-                            suPolicy.policy = if (Config.suRestrict) SuPolicy.RESTRICT else SuPolicy.ALLOW
-                            policyDB.update(suPolicy)
+                    val deadline = withContext(Dispatchers.IO) {
+                        if (duration != null) {
+                            val pm = AppContext.packageManager
+                            val pkg = pm.getPackageInfo(app.info.packageName, 0)
+                            check(pkg.applicationInfo?.uid == uid && pkg.firstInstallTime == app.info.firstInstallTime)
+                            val now = System.currentTimeMillis() / 1000L
+                            val policy = policyDB.fetch(uid) ?: SuPolicy(uid)
+                            policy.policy = if (Config.suRestrict) SuPolicy.RESTRICT else SuPolicy.ALLOW
+                            policy.until = duration.deadline(now)
+                            policyDB.update(policy)
+                            val stored = policyDB.fetch(uid)
+                            check(stored?.policy == policy.policy && stored.until == policy.until)
+                            policy.until
                         } else {
                             policyDB.delete(uid)
+                            check(policyDB.fetch(uid) == null)
+                            0L
                         }
                     }
+                    _allApps.update { apps ->
+                        apps.map {
+                            if (it.info.uid == uid) it.copy(isGranted = willGrant, until = deadline)
+                            else it
+                        }
+                    }
+                    observeNextExpiry()
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Timber.e(e)
-                _allApps.update { apps ->
-                    apps.map { current ->
-                        if (current.info.uid == uid && current.isGranted == willGrant) {
-                            current.copy(isGranted = !willGrant)
-                        } else {
-                            current
-                        }
-                    }
-                }
-                return@launch
+                showToast(CoreR.string.kitsune_policy_write_failed)
+            } finally {
+                writing.remove(uid)
+                SuEvents.notifyPolicyChanged()
             }
+        }
+    }
 
+    private var expiryJob: kotlinx.coroutines.Job? = null
+
+    private fun observeNextExpiry() {
+        expiryJob?.cancel()
+        val next = _allApps.value.asSequence().map { it.until }.filter { it > 0L }.minOrNull() ?: return
+        expiryJob = viewModelScope.launch {
+            waitForPolicyExpiry(next)
+            val now = System.currentTimeMillis() / 1000L
+            _allApps.update { apps ->
+                apps.map {
+                    if (GrantDuration.isActive(it.until, now)) it else it.copy(isGranted = false, until = 0L)
+                }
+            }
             SuEvents.notifyPolicyChanged()
+            observeNextExpiry()
         }
     }
 
@@ -249,6 +270,7 @@ class SuperuserGrantViewModel(
                         info = suAppInfo,
                         isGranted = isGranted,
                         initiallyGranted = isGranted,
+                        until = policy?.until ?: 0L,
                     )
                 }
                 .toCollection(ArrayList(installed.size))
@@ -261,6 +283,7 @@ class SuperuserGrantViewModel(
                 }
         }
         _allApps.value = apps
+        observeNextExpiry()
         _loading.value = false
     }
 }

@@ -1,0 +1,10 @@
+<resources>
+    <string name="kitsune_grant_title">Разрешить доступ суперпользователя?</string>
+    <string name="kitsune_grant_scope">Срок действует для новых запросов. Уже запущенные процессы сохраняют свои права.</string>
+    <string name="kitsune_shared_grant">Доступ получат все приложения с этим UID.</string>
+    <string name="kitsune_minutes">%1$d минут</string>
+    <string name="kitsune_forever">До отзыва</string>
+    <string name="kitsune_grant_confirm">Разрешить</string>
+    <string name="kitsune_until">До %1$s</string>
+    <string name="kitsune_policy_write_failed">Не удалось проверить изменение прав. Проверьте приложение и обновите список.</string>
+</resources>

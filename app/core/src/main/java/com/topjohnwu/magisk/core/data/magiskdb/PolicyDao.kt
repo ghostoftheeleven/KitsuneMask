@@ -3,6 +3,7 @@ package com.topjohnwu.magisk.core.data.magiskdb
 import android.os.Process.FIRST_APPLICATION_UID
 import com.topjohnwu.magisk.core.AppContext
 import com.topjohnwu.magisk.core.Const
+import com.topjohnwu.magisk.core.model.su.GrantDuration
 import com.topjohnwu.magisk.core.model.su.SuPolicy
 
 private const val SELECT_QUERY = "SELECT *"
@@ -11,7 +12,7 @@ class PolicyDao : MagiskDB() {
 
     suspend fun deleteOutdated() {
         val query = "DELETE FROM ${Table.POLICY} WHERE " +
-            "(until > 0 AND until < strftime(\"%s\", \"now\")) OR until < 0"
+            "(until > 0 AND until <= strftime(\"%s\", \"now\")) OR until < 0"
         exec(query)
     }
 
@@ -44,7 +45,9 @@ class PolicyDao : MagiskDB() {
 
     private fun toPolicy(map: Map<String, String>): SuPolicy? {
         val uid = map["uid"]?.toInt() ?: return null
-        val policy = SuPolicy(uid)
+        val deadline = map["until"]?.toLongOrNull() ?: return null
+        if (!GrantDuration.isActive(deadline, System.currentTimeMillis() / 1000)) return null
+        val policy = SuPolicy(uid, until = deadline)
         map["policy"]?.toInt()?.let { policy.policy = it }
         map["logging"]?.toInt()?.let { policy.logging = it != 0 }
         map["notification"]?.toInt()?.let { policy.notification = it != 0 }

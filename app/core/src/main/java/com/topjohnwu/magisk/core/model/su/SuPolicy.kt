@@ -5,6 +5,7 @@ class SuPolicy(
     var policy: Int = DENY,
     var logging: Boolean = true,
     var notification: Boolean = true,
+    var until: Long = 0,
 ) {
     companion object {
         const val QUERY = 0
@@ -17,8 +18,7 @@ class SuPolicy(
         return mutableMapOf(
             "uid" to uid,
             "policy" to policy,
-            // Timed grants are no longer supported; all policies are permanent
-            "until" to 0,
+            "until" to until,
             "logging" to logging,
             "notification" to notification
         )

@@ -17,6 +17,7 @@ import com.topjohnwu.magisk.core.model.su.SuPolicy
 import com.topjohnwu.magisk.core.su.SuEvents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,7 @@ data class PolicyItem(
     val policyValue: Int,
     val notification: Boolean,
     val logging: Boolean,
+    val until: Long = 0L,
 ) {
     val title: String get() = appName
     val isEnabled: Boolean get() = policyValue >= SuPolicy.ALLOW
@@ -67,6 +69,7 @@ class SuperuserViewModel(
         val suRestrict: Boolean = Config.suRestrict,
     )
 
+    private var expiryJob: Job? = null
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
@@ -102,6 +105,7 @@ class SuperuserViewModel(
                                 policyValue = policy.policy,
                                 notification = policy.notification,
                                 logging = policy.logging,
+                                until = policy.until,
                             )
                         } catch (_: PackageManager.NameNotFoundException) {
                             null
@@ -124,10 +128,18 @@ class SuperuserViewModel(
             _uiState.update { state ->
                 val merged = loaded.map { item ->
                     pendingWrites[item.uid]?.let {
-                        item.copy(policyValue = it.policy, notification = it.notification, logging = it.logging)
+                        item.copy(policyValue = it.policy, notification = it.notification, logging = it.logging, until = it.until)
                     } ?: item
                 }
                 state.copy(loading = false, policies = merged, suRestrict = Config.suRestrict)
+            }
+            expiryJob?.cancel()
+            val next = loaded.asSequence().map { it.until }.filter { it > 0L }.minOrNull()
+            if (next != null) {
+                expiryJob = viewModelScope.launch {
+                    waitForPolicyExpiry(next)
+                    reload()
+                }
             }
         }
     }
@@ -171,6 +183,7 @@ class SuperuserViewModel(
             policy = item.policyValue,
             notification = item.notification,
             logging = item.logging,
+            until = item.until,
         )
         pendingWrites[uid] = policy
         viewModelScope.launch {

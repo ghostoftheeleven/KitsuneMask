@@ -6,8 +6,6 @@ use crate::socket::IpcRead;
 use base::{LoggedResult, ResultExt, WriteExt, debug, error, exit_on_error, libc, warn};
 use std::os::fd::IntoRawFd;
 use std::os::unix::net::{UCred, UnixStream};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 #[allow(unused_imports)]
 use std::os::fd::AsRawFd;
@@ -26,25 +24,12 @@ impl Default for SuRequest {
     }
 }
 
-#[derive(Clone)]
+#[derive(Default)]
 pub struct SuInfo {
     pub(super) uid: i32,
     pub(super) eval_uid: i32,
     pub(super) settings: RootSettings,
     cfg: DbSettings,
-    timestamp: Instant,
-}
-
-impl Default for SuInfo {
-    fn default() -> Self {
-        SuInfo {
-            uid: -1,
-            eval_uid: -1,
-            settings: Default::default(),
-            cfg: Default::default(),
-            timestamp: Instant::now(),
-        }
-    }
 }
 
 impl SuInfo {
@@ -55,6 +40,7 @@ impl SuInfo {
         };
         SuInfo {
             uid,
+            eval_uid: uid,
             settings,
             ..Default::default()
         }
@@ -63,18 +49,8 @@ impl SuInfo {
     fn deny(uid: i32) -> SuInfo {
         SuInfo {
             uid,
+            eval_uid: uid,
             ..Default::default()
-        }
-    }
-
-    fn is_fresh(&self) -> bool {
-        self.timestamp.elapsed() < Duration::from_secs(3)
-    }
-
-    fn refresh(&self) -> SuInfo {
-        SuInfo {
-            timestamp: Instant::now(),
-            ..self.clone()
         }
     }
 }
@@ -151,33 +127,26 @@ impl MagiskD {
         client.write_pod(&code).ok();
     }
 
-    fn get_su_info(&self, uid: i32) -> Arc<SuInfo> {
+    fn get_su_info(&self, uid: i32) -> SuInfo {
         if uid == AID_ROOT {
-            return Arc::new(SuInfo::allow(AID_ROOT));
+            return SuInfo::allow(AID_ROOT);
         }
 
-        let cached = self.cached_su_info.load();
-        if cached.uid == uid && cached.is_fresh() {
-            let info = Arc::new(cached.refresh());
-            self.cached_su_info.store(info.clone());
-            return info;
-        }
-
-        let info = self.build_su_info(uid);
-        self.cached_su_info.store(info.clone());
-        info
+        // Every new request must observe expiry and revocation. A sliding cache
+        // can otherwise extend a short-lived decision as long as requests arrive.
+        self.build_su_info(uid)
     }
 
     #[cfg(feature = "su-check-db")]
-    fn build_su_info(&self, uid: i32) -> Arc<SuInfo> {
-        let result = || -> LoggedResult<Arc<SuInfo>> {
+    fn build_su_info(&self, uid: i32) -> SuInfo {
+        let result = || -> LoggedResult<SuInfo> {
             let cfg = self.get_db_settings()?;
 
             // Check multiuser settings
             let mut eval_uid = match cfg.multiuser_mode {
                 MultiuserMode::OwnerOnly => {
                     if to_user_id(uid) != 0 {
-                        return Ok(Arc::new(SuInfo::deny(uid)));
+                        return Ok(SuInfo::deny(uid));
                     }
                     uid
                 }
@@ -206,24 +175,23 @@ impl MagiskD {
                 settings.notify = false;
             } else if to_app_id(uid) == to_app_id(mgr_uid) {
                 // If it's the manager, allow it silently
-                return Ok(Arc::new(SuInfo::allow(uid)));
+                return Ok(SuInfo::allow(uid));
             }
 
             // Finally, the SuInfo
-            Ok(Arc::new(SuInfo {
+            Ok(SuInfo {
                 uid,
                 eval_uid,
                 settings,
                 cfg,
-                timestamp: Instant::now(),
-            }))
+            })
         }();
 
-        result.unwrap_or(Arc::new(SuInfo::deny(uid)))
+        result.unwrap_or_else(|_| SuInfo::deny(uid))
     }
 
     #[cfg(not(feature = "su-check-db"))]
-    fn build_su_info(&self, uid: i32) -> Arc<SuInfo> {
-        Arc::new(SuInfo::allow(uid))
+    fn build_su_info(&self, uid: i32) -> SuInfo {
+        SuInfo::allow(uid)
     }
 }

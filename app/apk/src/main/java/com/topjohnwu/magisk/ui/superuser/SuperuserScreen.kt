@@ -196,6 +196,7 @@ private fun PolicyCard(
     SuperuserAppCard(
         packageName = item.packageName,
         title = item.title,
+        expiry = if (item.until > 0L) grantExpiry(item.until) else null,
         isSharedUid = item.isSharedUid,
         onClick = onDetail,
         contentDescription = item.appName,

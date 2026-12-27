@@ -34,6 +34,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -66,6 +69,17 @@ fun SuperuserGrantScreen(
     val sortReverse by viewModel.sortReverse.collectAsStateWithLifecycle()
 
     val requireAuth = rememberBiometricAuth()
+    var pending by remember { mutableStateOf<SuGrantAppState?>(null) }
+    pending?.let { app ->
+        KitsuneGrantDialog(
+            app = app.info,
+            onDismiss = { pending = null },
+            onConfirm = { duration ->
+                pending = null
+                requireAuth { viewModel.setGrant(app, duration) }
+            }
+        )
+    }
 
     val searchBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(
@@ -159,8 +173,10 @@ fun SuperuserGrantScreen(
                         SuGrantAppCard(
                             app = app,
                             onToggle = {
-                                requireAuth {
-                                    viewModel.toggleGrant(app)
+                                if (app.isGranted) {
+                                    requireAuth { viewModel.setGrant(app, null) }
+                                } else {
+                                    pending = app
                                 }
                             }
                         )
@@ -222,6 +238,7 @@ private fun SuGrantAppCard(
     SuperuserAppCard(
         packageName = app.info.packageName,
         title = app.info.label,
+        expiry = if (app.until > 0) grantExpiry(app.until) else null,
         isSharedUid = app.info.isSharedUid,
         checked = app.isGranted,
         onCheckedChange = { onToggle() },

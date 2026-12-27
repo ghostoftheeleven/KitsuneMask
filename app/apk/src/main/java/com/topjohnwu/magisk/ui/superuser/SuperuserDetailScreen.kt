@@ -176,6 +176,9 @@ fun SuperuserDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (item.until > 0L) {
+                            Text(grantExpiry(item.until), color = MaterialTheme.colorScheme.primary)
+                        }
                         Text(
                             text = "UID: ${item.uid}",
                             style = MaterialTheme.typography.bodyMedium,

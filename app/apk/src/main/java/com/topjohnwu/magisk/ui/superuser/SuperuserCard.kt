@@ -53,6 +53,7 @@ fun SuperuserAppListItem(
     isSharedUid: Boolean,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    expiry: String? = null,
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
     ListItem(
@@ -79,7 +80,7 @@ fun SuperuserAppListItem(
         },
         supportingContent = {
             Text(
-                text = packageName,
+                text = if (expiry == null) packageName else "$packageName\n$expiry",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -102,6 +103,7 @@ fun SuperuserAppCard(
     shape: Shape = RoundedCornerShape(20.dp),
     colors: CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     contentDescription: String? = null,
+    expiry: String? = null,
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
     val itemContent = @Composable {
@@ -110,6 +112,7 @@ fun SuperuserAppCard(
             title = title,
             isSharedUid = isSharedUid,
             contentDescription = contentDescription,
+            expiry = expiry,
             trailingContent = trailingContent,
         )
     }

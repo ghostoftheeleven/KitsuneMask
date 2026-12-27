@@ -1,0 +1,10 @@
+<resources>
+    <string name="kitsune_grant_title">Allow superuser access?</string>
+    <string name="kitsune_grant_scope">The time limit applies to new requests. A running process keeps its current permissions.</string>
+    <string name="kitsune_shared_grant">All apps sharing this UID will have the same access.</string>
+    <string name="kitsune_minutes">%1$d minutes</string>
+    <string name="kitsune_forever">Until revoked</string>
+    <string name="kitsune_grant_confirm">Allow</string>
+    <string name="kitsune_until">Until %1$s</string>
+    <string name="kitsune_policy_write_failed">Could not verify the permission change. Check the app and refresh the list.</string>
+</resources>
