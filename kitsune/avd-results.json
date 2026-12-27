@@ -1,0 +1,251 @@
+{
+  "version": "31.1-kitsune.alpha.1",
+  "apk_sha256": "29a715a848df2440c7ccfbf5a3b8186aceadabe21e5e94fca6290331904b50ab",
+  "previous_manager": "31.1-kitsune.alpha.0",
+  "previous_apk_sha256": "90760a0b2b48fa431b8609239eaa876902c377d615855cf7f9fdc9556891c144",
+  "emulator": "37.3.10",
+  "selinux": "Enforcing",
+  "images": [
+    {
+      "api": 24,
+      "android": "7.0",
+      "sdk_image": "system-images;android-24;default;x86_64",
+      "revision": 8,
+      "original_ramdisk_sha256": "07a547f2e7cce7061888a2bfef32f64a17c6d3e135bcbcb72f204dfd22923054",
+      "test_interruptions": [
+        {
+          "time": "2026-12-27T14:53:38+00:00",
+          "stage": "expire"
+        },
+        {
+          "time": "2026-12-27T15:06:24+00:00",
+          "stage": "clean"
+        },
+        {
+          "time": "2026-12-27T15:08:06+00:00",
+          "stage": "clean"
+        }
+      ],
+      "upgrade": {
+        "ramdisk_sha256": "3e45c767097358ae3b3d4e8776120b03502ebce77368edb96f755d4165d8f192",
+        "installed_at": "2026-12-27T14:43:50+00:00",
+        "active_at": "2026-12-27T14:45:23+00:00",
+        "stock_with_manager_at": "2026-12-27T14:46:30+00:00",
+        "uninstalled_at": "2026-12-27T14:46:58+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T14:47:37+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 0,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": [],
+        "mismatch_detected": true,
+        "uid_preserved": true,
+        "preserved_theme": "Dark"
+      },
+      "clean": {
+        "ramdisk_sha256": "3e45c767097358ae3b3d4e8776120b03502ebce77368edb96f755d4165d8f192",
+        "installed_at": "2026-12-27T15:04:14+00:00",
+        "active_at": "2026-12-27T15:05:28+00:00",
+        "stock_with_manager_at": "2026-12-27T15:08:24+00:00",
+        "uninstalled_at": "2026-12-27T15:08:52+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T15:09:17+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 2,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": []
+      },
+      "extra": {
+        "timed_rule_checked_after_seconds": 622,
+        "rule_present_after_reboot_at_seconds": 262,
+        "warm_reboots": 4,
+        "zygisk_default": false
+      }
+    },
+    {
+      "api": 31,
+      "android": "12",
+      "sdk_image": "system-images;android-31;default;x86_64",
+      "revision": 3,
+      "original_ramdisk_sha256": "23bb21021d63d68df6ef8a6dba94a5b84a0c9a622db7acff61f23d120e016905",
+      "test_interruptions": [
+        {
+          "time": "2026-12-27T14:46:50+00:00",
+          "stage": "upgrade"
+        }
+      ],
+      "upgrade": {
+        "ramdisk_sha256": "898fbd7b6a67973b42e64dc7f836617ab748e4158bc614d81e757f7398febdf9",
+        "installed_at": "2026-12-27T14:42:48+00:00",
+        "active_at": "2026-12-27T14:47:44+00:00",
+        "stock_with_manager_at": "2026-12-27T14:49:13+00:00",
+        "uninstalled_at": "2026-12-27T14:49:46+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T14:50:32+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2",
+          "encryptionkey.img",
+          "encryptionkey.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 1,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": [],
+        "mismatch_detected": true,
+        "uid_preserved": true,
+        "preserved_theme": "Dark"
+      },
+      "clean": {
+        "ramdisk_sha256": "898fbd7b6a67973b42e64dc7f836617ab748e4158bc614d81e757f7398febdf9",
+        "installed_at": "2026-12-27T15:10:27+00:00",
+        "active_at": "2026-12-27T15:12:24+00:00",
+        "stock_with_manager_at": "2026-12-27T15:14:02+00:00",
+        "uninstalled_at": "2026-12-27T15:14:31+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T15:15:20+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2",
+          "encryptionkey.img",
+          "encryptionkey.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 0,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": []
+      },
+      "extra": {
+        "unanswered_confirmation_granted": false,
+        "revoked_on_resume": true
+      }
+    },
+    {
+      "api": 36,
+      "android": "16",
+      "sdk_image": "system-images;android-36;default;x86_64",
+      "revision": 2,
+      "original_ramdisk_sha256": "e1e798efba67b02c6813946283d94c6a33e55a30514865e1efe4b9b0c81fbac0",
+      "test_interruptions": [
+        {
+          "time": "2026-12-27T14:52:33+00:00",
+          "stage": "prepare"
+        }
+      ],
+      "upgrade": {
+        "ramdisk_sha256": "105aa562c75c91f8d972c0e000928b6da86bea65d357ba644123664b974006de",
+        "installed_at": "2026-12-27T15:02:40+00:00",
+        "active_at": "2026-12-27T15:05:22+00:00",
+        "stock_with_manager_at": "2026-12-27T15:07:19+00:00",
+        "uninstalled_at": "2026-12-27T15:09:24+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T15:10:19+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2",
+          "encryptionkey.img",
+          "encryptionkey.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 0,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": [
+          "System UI isn't responding",
+          "System UI isn't responding",
+          "System UI isn't responding",
+          "System UI isn't responding",
+          "System UI isn't responding"
+        ],
+        "mismatch_detected": true,
+        "uid_preserved": true,
+        "preserved_theme": "Kitsune (светлая)"
+      },
+      "clean": {
+        "ramdisk_sha256": "105aa562c75c91f8d972c0e000928b6da86bea65d357ba644123664b974006de",
+        "installed_at": "2026-12-27T15:11:47+00:00",
+        "active_at": "2026-12-27T15:14:08+00:00",
+        "stock_with_manager_at": "2026-12-27T15:15:56+00:00",
+        "uninstalled_at": "2026-12-27T15:16:39+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T15:17:35+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2",
+          "encryptionkey.img",
+          "encryptionkey.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 0,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": [
+          "System UI isn't responding",
+          "System UI isn't responding",
+          "System UI isn't responding"
+        ],
+        "stock_control_dialog": "System UI isn't responding",
+        "stock_anr_processes": [
+          "com.android.systemui"
+        ]
+      }
+    },
+    {
+      "api": 37,
+      "android": "17",
+      "sdk_image": "system-images;android-37.0;default;x86_64",
+      "revision": 6,
+      "original_ramdisk_sha256": "6cf2a1e65c1febbda9e627997f73e89481d085456fe2090daf4a1c826c742e0b",
+      "test_interruptions": [],
+      "upgrade": {
+        "ramdisk_sha256": "9446c99f50bea7550ea0b2c14df2ab82f34b8194a795e965f1efcf1b9366cf9b",
+        "installed_at": "2026-12-27T14:57:24+00:00",
+        "active_at": "2026-12-27T14:59:27+00:00",
+        "stock_with_manager_at": "2026-12-27T15:00:53+00:00",
+        "uninstalled_at": "2026-12-27T15:02:49+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T15:03:32+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2",
+          "encryptionkey.img",
+          "encryptionkey.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 0,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": [],
+        "mismatch_detected": true,
+        "uid_preserved": true,
+        "preserved_theme": "Kitsune (тёмная)"
+      },
+      "clean": {
+        "ramdisk_sha256": "9446c99f50bea7550ea0b2c14df2ab82f34b8194a795e965f1efcf1b9366cf9b",
+        "installed_at": "2026-12-27T15:16:35+00:00",
+        "active_at": "2026-12-27T15:18:26+00:00",
+        "stock_with_manager_at": "2026-12-27T15:19:56+00:00",
+        "uninstalled_at": "2026-12-27T15:20:33+00:00",
+        "stock_after_disk_restore_at": "2026-12-27T15:21:14+00:00",
+        "compared_disks": [
+          "userdata-qemu.img",
+          "userdata-qemu.img.qcow2",
+          "encryptionkey.img",
+          "encryptionkey.img.qcow2"
+        ],
+        "setup_reboots": 1,
+        "runner_restarts": 0,
+        "confirmed_both_avd_guides": true,
+        "confirmation_seconds_selected": 15,
+        "system_dialogs": [],
+        "stock_control_dialog": null,
+        "stock_anr_processes": []
+      }
+    }
+  ]
+}
