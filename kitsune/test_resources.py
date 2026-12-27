@@ -27,7 +27,8 @@ class ResourceTests(unittest.TestCase):
     def test_localized_kitsune_messages(self):
         default = messages("values")
         self.assertIn("kitsune_notice", default)
-        self.assertIn("kitsune_check_legacy", default)
+        self.assertIn("kitsune_check_unsupported", default)
+        self.assertIn("kitsune_check_assets", default)
         self.assertEqual(len(default["kitsune_auth_modes"][1]), 3)
         translated = messages("values-ru")
         self.assertEqual(default.keys(), translated.keys())

@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.ui.home
 
+import com.topjohnwu.magisk.core.BuildConfig
 import java.io.EOFException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -8,13 +9,40 @@ import java.util.concurrent.CancellationException
 
 /** Reads names from a single-volume ZIP32 central directory. Never inflates entries. */
 internal sealed interface ModuleZipCheck {
-    data class Module(val extensions: Set<String>) : ModuleZipCheck
+    data class Module(
+        val extensions: Set<String>,
+        val assets: Set<String> = emptySet(),
+        val skipMount: Boolean = false,
+        val unconfirmed: Set<String> = emptySet(),
+    ) : ModuleZipCheck {
+        fun checkDevice(directory: (String) -> Boolean): Module {
+            if (skipMount) return this
+            return copy(unconfirmed = assets.filterNotTo(linkedSetOf()) {
+                directory(it.substringBeforeLast('/')) && directory(it)
+            })
+        }
+    }
     data object MissingManifest : ModuleZipCheck
     data object Invalid : ModuleZipCheck
     data object TooLarge : ModuleZipCheck
     data object Unreadable : ModuleZipCheck
 
     companion object {
+        private val partitions = BuildConfig.ASSET_ROOTS.split(',').toSet()
+        private val folders = BuildConfig.ASSET_FOLDERS.split(',').toSet()
+        private val suffixes = BuildConfig.ASSET_TYPES.split(',').toSet()
+
+        private fun assetRoot(path: List<String>, mode: Int): String? {
+            if (path.size !in 4..18 || path[1] !in partitions || path[2] !in folders) return null
+            val fileType = mode and 0xf000
+            if (fileType != 0 && fileType != 0x8000) return null
+            // Unix set-id, sticky or executable bits.
+            if (mode and 0xe49 != 0) return null
+            if (path.any { it.startsWith('.') || it.any(Char::isISOControl) }) return null
+            if (path.last().substringAfterLast('.', "").lowercase() !in suffixes) return null
+            return "/${path[1]}/${path[2]}"
+        }
+
         private const val MAX_ARCHIVE = 128L * 1024 * 1024
         private const val MAX_DIRECTORY = 2 * 1024 * 1024
         private const val MAX_ENTRIES = 4096
@@ -56,7 +84,9 @@ internal sealed interface ModuleZipCheck {
             val directory = file.readAt(offset.toLong(), bytes)
             val paths = mutableSetOf<String>()
             val extensions = linkedSetOf<String>()
+            val assets = linkedSetOf<String>()
             var manifest = false
+            var skipMount = false
             var pos = 0
             repeat(count) {
                 if (Thread.currentThread().isInterrupted) throw CancellationException()
@@ -64,6 +94,8 @@ internal sealed interface ModuleZipCheck {
                     directory.u16(pos + 8) and 1 != 0 || directory.u16(pos + 34) != 0 ||
                     directory.getInt(pos + 42) !in 0..(offset - 30)
                 ) return Invalid
+                val mode = directory.getInt(pos + 38) ushr 16
+                val fileType = mode and 0xf000
                 val start = pos + CENTRAL_HEADER
                 val stop = start + directory.u16(pos + 28)
                 pos = stop + directory.u16(pos + 30) + directory.u16(pos + 32)
@@ -74,16 +106,24 @@ internal sealed interface ModuleZipCheck {
                     path.split('/').any { it.isEmpty() || it == "." || it == ".." } ||
                     !paths.add(path)
                 ) return Invalid
-                if (name == "module.prop") manifest = true
+                if (name == "module.prop") {
+                    if (fileType != 0 && fileType != 0x8000) return Invalid
+                    manifest = true
+                }
+                if (name == "skip_mount") skipMount = true
                 when (val prefix = name.substringBefore('/')) {
-                    "root", "early-mount", "early-mount.d", "initrc.d" -> {
+                    "root" -> if (!name.endsWith('/') && '/' in name) {
+                        val target = assetRoot(path.split('/'), mode)
+                        if (target == null) extensions.add("root/") else assets.add(target)
+                    }
+                    "early-mount", "early-mount.d", "initrc.d" -> {
                         if ('/' in name) extensions.add("$prefix/")
                         if (name.startsWith("$prefix/initrc.d/")) extensions.add("initrc.d/")
                     }
                 }
             }
             if (pos != bytes) return Invalid
-            return if (manifest) Module(extensions) else MissingManifest
+            return if (manifest) Module(extensions, assets, skipMount) else MissingManifest
         }
     }
 }

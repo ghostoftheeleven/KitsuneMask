@@ -1,0 +1,4 @@
+fonts
+media
+wallpapers
+themes

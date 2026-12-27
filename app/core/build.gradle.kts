@@ -25,8 +25,15 @@ android {
     }
 
     defaultConfig {
+        // Use the very same lists as the Rust asset loader.
+        for (kind in listOf("roots", "folders", "types")) {
+            val names = rootFile("kitsune/asset-$kind.txt").readLines()
+            require(names.isNotEmpty() && names.all { it.matches(Regex("[a-z0-9_]+")) })
+            buildConfigField("String", "ASSET_${kind.uppercase()}", "\"${names.joinToString(",")}\"")
+        }
         buildConfigField("String", "APP_PACKAGE_NAME", "\"${Config.applicationId}\"")
         buildConfigField("int", "APP_VERSION_CODE", "${Config.versionCode}")
+        buildConfigField("int", "MANAGER_VERSION_CODE", "${Config.managerVersionCode}")
         buildConfigField("String", "APP_VERSION_NAME", "\"${Config.version}\"")
         consumerProguardFile("proguard-rules.pro")
     }

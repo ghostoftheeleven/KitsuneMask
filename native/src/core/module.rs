@@ -27,6 +27,9 @@ const MAGISK_BIN_INJECT_PARTITIONS: [&Utf8CStr; 4] = [
 const SECONDARY_READ_ONLY_PARTITIONS: [&Utf8CStr; 3] =
     [cstr!("/vendor"), cstr!("/product"), cstr!("/system_ext")];
 
+#[path = "kitsune_assets.rs"]
+mod kitsune_assets;
+
 type FsNodeMap = BTreeMap<String, FsNode>;
 
 macro_rules! module_log {
@@ -211,7 +214,7 @@ impl FsNode {
         }
     }
 
-    fn collect(&mut self, mut paths: ModulePaths) -> LoggedResult<()> {
+    fn collect(&mut self, mut paths: ModulePaths, asset_depth: Option<u8>) -> LoggedResult<()> {
         let FsNode::Directory { children } = self else {
             return Ok(());
         };
@@ -220,11 +223,38 @@ impl FsNode {
         while let Some(entry) = dir.read()? {
             let entry_paths = paths.append(entry.name());
             let path = entry_paths.module();
+            if let Some(depth) = asset_depth {
+                if !kitsune_assets::allowed(entry.name(), depth, entry.is_dir(), entry.is_file()) {
+                    continue;
+                }
+                if entry.is_file()
+                    && !path.get_attr().is_ok_and(|src| {
+                        src.is_file() && src.st.st_mode & 0o7111 == 0 && src.st.st_nlink == 1
+                    })
+                {
+                    continue;
+                }
+                // Follow neither source nor destination links. Do not change
+                // the type of an existing destination or introduce new roots.
+                if let Ok(target) = entry_paths.real().get_attr() {
+                    if !(target.is_dir() && entry.is_dir()
+                        || target.is_file() && entry.is_file() && target.st.st_mode & 0o7111 == 0)
+                    {
+                        continue;
+                    }
+                } else if depth == 0 {
+                    continue;
+                }
+            }
             if entry.is_dir() {
+                let new_asset = asset_depth.is_some() && !children.contains_key(entry.name().as_str());
                 let node = children
                     .entry(entry.name().to_string())
                     .or_insert_with(FsNode::new_dir);
-                node.collect(entry_paths)?;
+                node.collect(entry_paths, asset_depth.map(|depth| depth + 1))?;
+                if new_asset && node.children().is_some_and(|map| map.is_empty()) {
+                    children.remove(entry.name().as_str());
+                }
             } else if entry.is_symlink() {
                 // Read the link and store its target
                 let mut link = cstr::buf::default();
@@ -871,7 +901,7 @@ impl MagiskD {
             let sys = paths.append("system");
             if sys.module().exists() {
                 info!("{}: loading module files", &info.name);
-                system.collect(sys).log_ok();
+                system.collect(sys, None).log_ok();
             }
         }
 
@@ -917,6 +947,31 @@ impl MagiskD {
             }
         }
         roots.insert("system", system);
+
+        // A Kitsune root/<partition> asset directory is an additional source
+        // for the existing read-only tree. Normal Magisk entries win collisions.
+        for info in module_list {
+            let mut module = paths.set_module(&info.name);
+            if module.append("skip_mount").module().exists() {
+                continue;
+            }
+            let mut source = module.set_module("root");
+            if !source.module().get_attr().is_ok_and(|a| a.is_dir()) {
+                continue;
+            }
+            for name in kitsune_assets::PARTITIONS.lines() {
+                let part = source.append(name);
+                if part.module().get_attr().is_ok_and(|a| a.is_dir())
+                    && part.real().get_attr().is_ok_and(|a| a.is_dir())
+                {
+                    roots
+                        .entry(name)
+                        .or_insert_with(FsNode::new_dir)
+                        .collect(part, Some(0))
+                        .log_ok();
+                }
+            }
+        }
 
         drop(paths);
         let mut paths = MountPaths::new(&mut buf1, &mut buf2);

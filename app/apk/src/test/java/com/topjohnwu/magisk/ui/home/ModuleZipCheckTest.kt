@@ -6,6 +6,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -49,6 +51,64 @@ class ModuleZipCheckTest {
             ModuleZipCheck.Module(setOf("root/", "early-mount/", "early-mount.d/", "initrc.d/")),
             inspect(zip)
         )
+    }
+
+    @Test
+    fun identifiesEligibleAssetsAndMixedLegacyContent() {
+        val zip = archive(
+            "module.prop", "root/", "root/system/fonts/Display.TTF",
+            "root/my_product/media/audio/ping.ogg", "root/odm/themes/icon.png",
+            "root/apex/media/icon.png", "root/system/bin/file", "early-mount.d/readme"
+        )
+        assertEquals(
+            ModuleZipCheck.Module(
+                setOf("root/", "early-mount.d/"),
+                setOf("/system/fonts", "/my_product/media", "/odm/themes")
+            ),
+            inspect(zip)
+        )
+    }
+
+    @Test
+    fun skipMountPreventsAssetsFromBeingAdvertisedAsActive() {
+        assertEquals(
+            ModuleZipCheck.Module(emptySet(), setOf("/product/media"), true),
+            inspect(archive("module.prop", "skip_mount", "root/product/media/example.webp"))
+        )
+    }
+
+    @Test
+    fun ignoresHiddenFilesAndSpecialNodesInAssets() {
+        val unsupported = listOf(
+            "root/system/fonts/.replace", "root/odm/fonts/.hidden/test.ttf",
+            "root/vendor/media/file.sh", "root/unknown/media/photo.jpg",
+            "root/product/fonts/" + "sub/".repeat(15) + "font.ttf"
+        )
+        unsupported.forEach { path ->
+            assertEquals(path, ModuleZipCheck.Module(setOf("root/")), inspect(archive("module.prop", path)))
+        }
+    }
+
+    @Test
+    fun checksBothPartitionAndFolderOnDevice() {
+        val layout = ModuleZipCheck.Module(emptySet(), setOf("/odm/media", "/system/fonts", "/vendor/themes"))
+        val visible = setOf("/system", "/system/fonts", "/odm", "/vendor/themes")
+        val checked = layout.checkDevice(visible::contains)
+        assertEquals(setOf("/odm/media", "/vendor/themes"), checked.unconfirmed)
+        assertEquals(layout, checked.checkDevice { true })
+        val skipped = layout.copy(skipMount = true)
+        assertEquals(skipped, skipped.checkDevice { error("skip_mount must skip checks") })
+    }
+
+    @Test
+    fun skipsLinksAndExecutablesWithAssetExtensions() {
+        for (mode in listOf(0xa1ff, 0x81ed, 0x89a4, 0x21a4)) {
+            val zip = archive("root/system/fonts/linked.ttf", "module.prop")
+            val data = ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN)
+            val end = zip.size - "ZIP comment".length - 22
+            data.putShort(data.getInt(end + 16) + 40, mode.toShort())
+            assertEquals(ModuleZipCheck.Module(setOf("root/")), inspect(zip))
+        }
     }
 
     @Test

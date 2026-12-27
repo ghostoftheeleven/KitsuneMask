@@ -4,6 +4,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +46,12 @@ private object LocalZip : ActivityResultContracts.OpenDocument() {
         super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
 }
 
+private fun isDirectory(path: String) = try {
+    OsConstants.S_ISDIR(Os.lstat(path).st_mode)
+} catch (_: ErrnoException) {
+    false
+}
+
 @Composable
 fun KitsuneModuleCheck(modifier: Modifier = Modifier) {
     val resolver = LocalContext.current.contentResolver
@@ -62,7 +71,8 @@ fun KitsuneModuleCheck(modifier: Modifier = Modifier) {
                     val fd = resolver.openFileDescriptor(uri, "r")
                         ?: return@runInterruptible ModuleZipCheck.Unreadable
                     ParcelFileDescriptor.AutoCloseInputStream(fd).use {
-                        ModuleZipCheck.inspect(it.channel)
+                        val layout = ModuleZipCheck.inspect(it.channel)
+                        if (layout is ModuleZipCheck.Module) layout.checkDevice(::isDirectory) else layout
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -90,12 +100,27 @@ fun KitsuneModuleCheck(modifier: Modifier = Modifier) {
             )
             if (check != null) LinearProgressIndicator(Modifier.fillMaxWidth())
             result?.let { report ->
-                val ordinary = report is ModuleZipCheck.Module && report.extensions.isEmpty()
+                val ordinary = report is ModuleZipCheck.Module &&
+                    report.extensions.isEmpty() && report.unconfirmed.isEmpty()
                 val message = when (report) {
-                    is ModuleZipCheck.Module -> if (ordinary) {
-                        stringResource(R.string.kitsune_check_standard)
-                    } else {
-                        stringResource(R.string.kitsune_check_legacy, report.extensions.joinToString())
+                    is ModuleZipCheck.Module -> {
+                        val notes = mutableListOf<String>()
+                        if (report.skipMount) {
+                            notes.add(stringResource(R.string.kitsune_check_skip))
+                        } else if (report.assets.isNotEmpty()) {
+                            val visible = report.assets - report.unconfirmed
+                            if (visible.isNotEmpty()) {
+                                notes.add(stringResource(R.string.kitsune_check_assets, visible.sorted().joinToString()))
+                            }
+                            if (report.unconfirmed.isNotEmpty()) {
+                                notes.add(stringResource(R.string.kitsune_check_unconfirmed, report.unconfirmed.sorted().joinToString()))
+                            }
+                        }
+                        if (report.extensions.isNotEmpty()) {
+                            notes.add(stringResource(R.string.kitsune_check_unsupported, report.extensions.joinToString()))
+                        }
+                        if (notes.isEmpty()) stringResource(R.string.kitsune_check_standard)
+                        else notes.joinToString("\n")
                     }
                     ModuleZipCheck.Invalid -> stringResource(R.string.kitsune_check_invalid)
                     ModuleZipCheck.Unreadable -> stringResource(R.string.kitsune_check_unreadable)

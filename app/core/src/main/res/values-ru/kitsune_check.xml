@@ -3,7 +3,10 @@
     <string name="kitsune_check_hint">Проверка структуры локального архива без root и установки. Она не подтверждает безопасность и совместимость модуля.</string>
     <string name="kitsune_check_pick">Выбрать ZIP</string>
     <string name="kitsune_check_standard">В корне найден module.prop. Папок старых расширений Kitsune не обнаружено.</string>
-    <string name="kitsune_check_legacy">Эта версия пока не поддерживает следующие папки старого Kitsune — %1$s</string>
+    <string name="kitsune_check_assets">На устройстве найдены папки для ресурсов Kitsune — %1$s.</string>
+    <string name="kitsune_check_unconfirmed">Папки отсутствуют, недоступны или являются ссылками — %1$s.</string>
+    <string name="kitsune_check_unsupported">Загрузчик ресурсов Kitsune пропустит неподдерживаемые файлы в %1$s.</string>
+    <string name="kitsune_check_skip">Флаг skip_mount отключает монтирование файлов, включая ресурсы Kitsune.</string>
     <string name="kitsune_check_missing">В корне архива нет module.prop. Структура отличается от стандартного модуля.</string>
     <string name="kitsune_check_invalid">Структура ZIP повреждена или не поддерживается. Выберите однотомный архив без шифрования.</string>
     <string name="kitsune_check_limit">Для проверки нужен ZIP размером до 128 МиБ, с числом записей до 4096 и центральным каталогом до 2 МиБ.</string>
