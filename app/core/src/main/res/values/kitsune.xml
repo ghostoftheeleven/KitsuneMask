@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kitsune_name" translatable="false">Kitsune Mask</string>
-    <string name="kitsune_notice">Experimental community build based on Magisk. Device installation and recovery have not been verified. Do not flash this build.</string>
-    <string name="kitsune_local">Local build · Manual updates only</string>
+    <string name="kitsune_notice">Community alpha for Android emulators. Installation and recovery on phones are untested. Do not flash this build.</string>
+    <string name="kitsune_local">Manual updates only</string>
+    <string name="kitsune_releases">Releases on GitHub</string>
+    <string name="kitsune_avd_remove">Remove Kitsune from the emulator</string>
+    <string name="kitsune_avd_restore">For an Android SDK emulator, shut down the virtual device and cold boot it with the original SDK ramdisk. Return here to uninstall the app. Removing the app alone leaves the service active. To revert all data, restore a clean copy of the virtual device.</string>
+    <string name="kitsune_avd_package">Check that you started with the original ramdisk. Uninstall Kitsune Mask in Android app settings. To also remove module data and policies, restore a clean copy of the virtual device.</string>
+    <string name="kitsune_app_details">App settings</string>
     <string name="kitsune_support">Support the Magisk project</string>
     <string name="kitsune_credits">Kitsune and Magisk contributors</string>
 </resources>

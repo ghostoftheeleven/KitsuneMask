@@ -6,6 +6,7 @@
     <string name="logs">Логи</string>
     <string name="settings">Настройки</string>
     <string name="install">Установка</string>
+    <string name="reinstall">Переустановить</string>
     <string name="section_home">Главная</string>
     <string name="section_theme">Темы</string>
     <string name="denylist">DenyList</string>

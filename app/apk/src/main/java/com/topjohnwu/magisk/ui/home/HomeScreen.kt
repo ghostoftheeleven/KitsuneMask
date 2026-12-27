@@ -144,7 +144,21 @@ fun HomeScreen(
 
     LoadingDialog(visible = uiState.showLoading)
 
-    if (showUninstallDialog) {
+    if (showUninstallDialog && Info.isEmulator) {
+        val active = Info.env.isActive
+        MagiskDialog(
+            onDismissRequest = { showUninstallDialog = false },
+            title = stringResource(CoreR.string.kitsune_avd_remove),
+            confirmText = stringResource(if (active) android.R.string.ok else CoreR.string.kitsune_app_details),
+            onConfirm = {
+                showUninstallDialog = false
+                if (!active) viewModel.onAppDetailsPressed()
+            },
+            scrollable = true,
+        ) {
+            Text(stringResource(if (active) CoreR.string.kitsune_avd_restore else CoreR.string.kitsune_avd_package))
+        }
+    } else if (showUninstallDialog) {
         UninstallComposableDialog(
             onDismiss = { showUninstallDialog = false },
             // Drop taps while a screen transition runs, so a quick second tap can't push again
@@ -197,11 +211,14 @@ fun HomeScreen(
                 title = { Text(stringResource(CoreR.string.kitsune_name)) },
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    if (Info.env.isActive) {
+                    if (Info.env.isActive || Info.isEmulator) {
                         IconButton(onClick = { viewModel.onDeletePressed() }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(CoreR.string.uninstall_magisk_title),
+                                contentDescription = stringResource(
+                                    if (Info.isEmulator) CoreR.string.kitsune_avd_remove
+                                    else CoreR.string.uninstall_magisk_title
+                                ),
                             )
                         }
                     }
@@ -254,6 +271,7 @@ fun HomeScreen(
                     remoteVersion = uiState.managerRemoteVersion,
                     progress = uiState.managerProgress,
                     onManagerPressed = viewModel::onManagerPressed,
+                    onReleasesPressed = { viewModel.onLinkPressed(KitsuneRelease.releases) },
                 )
             },
             second = {
@@ -532,6 +550,7 @@ private fun AppCard(
     remoteVersion: String,
     progress: Int,
     onManagerPressed: () -> Unit,
+    onReleasesPressed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val actionLabel = when (state) {
@@ -590,6 +609,12 @@ private fun AppCard(
             }
             AppDetailRow(label = stringResource(CoreR.string.home_installed_version), value = version)
             AppDetailRow(label = stringResource(CoreR.string.home_package), value = LocalContext.current.packageName)
+            if (!KitsuneRelease.hasFeed) {
+                Spacer(Modifier.height(12.dp))
+                FilledTonalButton(onClick = onReleasesPressed) {
+                    Text(stringResource(CoreR.string.kitsune_releases))
+                }
+            }
 
             if (progress in 1..99) {
                 Spacer(Modifier.height(8.dp))

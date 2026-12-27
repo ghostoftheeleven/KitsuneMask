@@ -2,6 +2,7 @@ package com.topjohnwu.magisk.ui.home
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.provider.Settings
 import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
@@ -79,7 +80,7 @@ class HomeViewModel(
         }
 
         fun computeManagerInstalledVersion() =
-            "${BuildConfig.APP_VERSION_NAME} (${BuildConfig.APP_VERSION_CODE})" +
+            "${BuildConfig.APP_VERSION_NAME} (${BuildConfig.MANAGER_VERSION_CODE})" +
                 if (BuildConfig.DEBUG) " (D)" else ""
     }
 
@@ -116,7 +117,14 @@ class HomeViewModel(
     }
 
     fun onLinkPressed(link: String) {
-        val intent = Intent(Intent.ACTION_VIEW, link.toUri())
+        openExternal(Intent(Intent.ACTION_VIEW, link.toUri()))
+    }
+
+    fun onAppDetailsPressed() {
+        openExternal(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${AppContext.packageName}".toUri()))
+    }
+
+    private fun openExternal(intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             AppContext.startActivity(intent)
