@@ -7,4 +7,8 @@
     <string name="kitsune_grant_confirm">Разрешить</string>
     <string name="kitsune_until">До %1$s</string>
     <string name="kitsune_policy_write_failed">Не удалось проверить изменение прав. Проверьте приложение и обновите список.</string>
+    <string name="kitsune_confirm_timeout">Время на подтверждение доступа</string>
+    <string name="kitsune_seconds">%1$d секунд</string>
+    <string name="kitsune_expiring">Закроется через %1$d с</string>
+    <string name="kitsune_obscured">Подтверждение отменено. Другое окно перекрывает диалог.</string>
 </resources>

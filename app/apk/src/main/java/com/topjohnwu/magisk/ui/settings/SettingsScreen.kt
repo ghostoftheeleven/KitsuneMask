@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.topjohnwu.magisk.core.KitsuneRelease
 import com.topjohnwu.magisk.core.model.SuAuthMode
+import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.utils.LocaleSetting
 import com.topjohnwu.magisk.core.utils.MediaStoreUtils
 import com.topjohnwu.magisk.ui.component.AdaptiveColumns
@@ -98,6 +99,7 @@ fun SettingsScreen(
         onMultiuserModeSelected = viewModel::setMultiuserMode,
         onNamespaceModeSelected = viewModel::setNamespaceMode,
         onNotificationModeSelected = viewModel::setNotificationMode,
+        onTimeoutSelected = viewModel::setConfirmationTimeout,
         onToggleReview = { enabled ->
             if (enabled) enableReview() else requireAuth { viewModel.setReviewDenials(false) }
         },
@@ -130,6 +132,7 @@ fun SettingsContent(
     onMultiuserModeSelected: (Int) -> Unit,
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
+    onTimeoutSelected: (Int) -> Unit,
     onToggleReview: (Boolean) -> Unit,
     onToggleSuRestrict: (Boolean) -> Unit,
     onDismissDialog: () -> Unit,
@@ -227,6 +230,7 @@ fun SettingsContent(
                             onMultiuserModeSelected = onMultiuserModeSelected,
                             onNamespaceModeSelected = onNamespaceModeSelected,
                             onNotificationModeSelected = onNotificationModeSelected,
+                            onTimeoutSelected = onTimeoutSelected,
                             onToggleReview = onToggleReview,
                             onToggleSuRestrict = onToggleSuRestrict,
                         )
@@ -479,6 +483,7 @@ private fun SuperuserSection(
     onMultiuserModeSelected: (Int) -> Unit,
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
+    onTimeoutSelected: (Int) -> Unit,
     onToggleReview: (Boolean) -> Unit,
     onToggleSuRestrict: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -539,6 +544,18 @@ private fun SuperuserSection(
             items = stringArrayResource(CoreR.array.namespace).asList(),
             selectedIndex = uiState.selectedNamespaceModeIndex,
             onSelectedIndexChange = onNamespaceModeSelected
+        )
+
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
+
+        SettingsDropdown(
+            title = stringResource(CoreR.string.kitsune_confirm_timeout),
+            items = GrantConfirmation.seconds.map { stringResource(CoreR.string.kitsune_seconds, it) },
+            selectedIndex = uiState.confirmationTimeoutIndex,
+            onSelectedIndexChange = onTimeoutSelected
         )
 
         HorizontalDivider(

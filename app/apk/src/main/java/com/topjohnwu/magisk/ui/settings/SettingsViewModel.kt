@@ -12,6 +12,7 @@ import com.topjohnwu.magisk.core.R as CoreR
 import com.topjohnwu.magisk.core.ktx.toast
 import com.topjohnwu.magisk.core.model.ColorMode
 import com.topjohnwu.magisk.core.model.SuAuthMode
+import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.utils.LocaleSetting
 import com.topjohnwu.magisk.core.utils.MediaStoreUtils
 import com.topjohnwu.magisk.core.utils.RootUtils
@@ -71,6 +72,9 @@ class SettingsViewModel : BaseViewModel() {
             selectedMultiuserModeIndex = Config.suMultiuserMode,
             selectedNamespaceModeIndex = Config.suMntNamespaceMode,
             selectedNotificationModeIndex = Config.suNotification,
+            confirmationTimeoutIndex = GrantConfirmation.seconds.indexOf(
+                GrantConfirmation.timeout(Config.confirmationTimeout)
+            ),
             reviewDenials = Info.showSuperUser && Const.USER_ID == 0 && Config.reviewDenials,
             suRestrictEnabled = Config.suRestrict,
         ).withEnvironment()
@@ -239,6 +243,11 @@ class SettingsViewModel : BaseViewModel() {
         Config.reviewDenials = enabled
         if (!enabled) Notifications.dismissReview()
         _uiState.update { it.copy(reviewDenials = enabled) }
+    }
+
+    fun setConfirmationTimeout(index: Int) {
+        Config.confirmationTimeout = GrantConfirmation.seconds.getOrNull(index) ?: return
+        _uiState.update { it.copy(confirmationTimeoutIndex = index) }
     }
 
     fun setSuRestrict(enabled: Boolean) {

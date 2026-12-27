@@ -156,6 +156,7 @@ class SuperuserGrantViewModel(
                             val pm = AppContext.packageManager
                             val pkg = pm.getPackageInfo(app.info.packageName, 0)
                             check(pkg.applicationInfo?.uid == uid && pkg.firstInstallTime == app.info.firstInstallTime)
+                            check(pkg.lastUpdateTime == app.info.lastUpdateTime)
                             val now = System.currentTimeMillis() / 1000L
                             val policy = policyDB.fetch(uid) ?: SuPolicy(uid)
                             policy.policy = if (Config.suRestrict) SuPolicy.RESTRICT else SuPolicy.ALLOW

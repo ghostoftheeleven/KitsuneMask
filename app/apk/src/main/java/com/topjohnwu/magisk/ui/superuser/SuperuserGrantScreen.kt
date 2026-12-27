@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.ui.superuser
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,9 +75,11 @@ fun SuperuserGrantScreen(
         KitsuneGrantDialog(
             app = app.info,
             onDismiss = { pending = null },
-            onConfirm = { duration ->
+            onConfirm = { duration, deadline ->
                 pending = null
-                requireAuth { viewModel.setGrant(app, duration) }
+                requireAuth {
+                    if (SystemClock.elapsedRealtime() < deadline) viewModel.setGrant(app, duration)
+                }
             }
         )
     }

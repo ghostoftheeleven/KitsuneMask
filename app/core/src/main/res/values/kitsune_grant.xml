@@ -5,6 +5,10 @@
     <string name="kitsune_minutes">%1$d minutes</string>
     <string name="kitsune_forever">Until revoked</string>
     <string name="kitsune_grant_confirm">Allow</string>
+    <string name="kitsune_confirm_timeout">Time to confirm access</string>
+    <string name="kitsune_seconds">%1$d seconds</string>
+    <string name="kitsune_expiring">Closes in %1$d s</string>
+    <string name="kitsune_obscured">Confirmation cancelled because another window covered the dialog.</string>
     <string name="kitsune_until">Until %1$s</string>
     <string name="kitsune_policy_write_failed">Could not verify the permission change. Check the app and refresh the list.</string>
 </resources>

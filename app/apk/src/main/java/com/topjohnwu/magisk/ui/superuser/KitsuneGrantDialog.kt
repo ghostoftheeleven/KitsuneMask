@@ -1,6 +1,9 @@
 package com.topjohnwu.magisk.ui.superuser
 
+import android.os.Build
 import android.os.SystemClock
+import android.view.MotionEvent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,19 +21,28 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.motionEventSpy
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.R
+import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.model.su.GrantDuration
 import kotlinx.coroutines.delay
 import java.text.DateFormat
@@ -51,22 +63,57 @@ internal fun grantExpiry(until: Long): String {
     return stringResource(R.string.kitsune_until, date.format(Date(until * 1000L)))
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun KitsuneGrantDialog(
     app: SuGrantAppInfo,
     onDismiss: () -> Unit,
-    onConfirm: (GrantDuration) -> Unit
+    onConfirm: (GrantDuration, Long) -> Unit
 ) {
     var duration by remember(app) { mutableStateOf(GrantDuration.TEN) }
-    val expires = remember(app) { SystemClock.elapsedRealtime() + 30_000L }
-    LaunchedEffect(app) {
-        delay(30_000L)
+    val context = LocalContext.current
+    val timeout = remember(app) { GrantConfirmation.timeout(Config.confirmationTimeout) }
+    val expires = remember(app) { SystemClock.elapsedRealtime() + timeout * 1000L }
+    var remaining by remember(app) { mutableIntStateOf(timeout) }
+    var obscured by remember(app) { mutableStateOf(false) }
+    LaunchedEffect(expires) {
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            remaining = GrantConfirmation.secondsLeft(expires, now)
+            if (remaining == 0) break
+            delay(minOf(1000L, expires - now))
+        }
         onDismiss()
     }
     AlertDialog(
+        modifier = Modifier.motionEventSpy { event ->
+            val flags = MotionEvent.FLAG_WINDOW_IS_OBSCURED or
+                MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+            if (!obscured && event.flags and flags != 0) {
+                obscured = true
+                Toast.makeText(context, R.string.kitsune_obscured, Toast.LENGTH_SHORT).show()
+                onDismiss()
+            }
+        },
         onDismissRequest = onDismiss,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(stringResource(R.string.kitsune_grant_title)) },
+        title = {
+            val view = LocalView.current
+            DisposableEffect(view) {
+                val window = (view.parent as? DialogWindowProvider)?.window
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window?.setHideOverlayWindows(true)
+                onDispose {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window?.setHideOverlayWindows(false)
+                }
+            }
+            Column {
+                Text(stringResource(R.string.kitsune_grant_title))
+                Text(
+                    stringResource(R.string.kitsune_expiring, remaining),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(app.label, style = MaterialTheme.typography.titleMedium, maxLines = 2)
@@ -103,7 +150,9 @@ internal fun KitsuneGrantDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                if (SystemClock.elapsedRealtime() < expires) onConfirm(duration) else onDismiss()
+                if (GrantConfirmation.canConfirm(expires, SystemClock.elapsedRealtime(), obscured)) {
+                    onConfirm(duration, expires)
+                } else onDismiss()
             }) {
                 Text(stringResource(R.string.kitsune_grant_confirm))
             }

@@ -4,6 +4,7 @@ import androidx.core.content.edit
 import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.model.ColorMode
 import com.topjohnwu.magisk.core.model.SuAuthMode
+import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.repository.DBConfig
 import com.topjohnwu.magisk.core.repository.PreferenceConfig
 import com.topjohnwu.magisk.core.repository.SuAuthSettings
@@ -29,6 +30,7 @@ object Config : PreferenceConfig, DBConfig {
 
         // prefs
         const val SU_NOTIFICATION = "su_notification"
+        const val SU_REQUEST_TIMEOUT = "su_request_timeout"
         const val SU_RESTRICT = "su_restrict"
         const val CHECK_UPDATES = "check_update"
         const val RELEASE_CHANNEL = "release_channel"
@@ -118,6 +120,7 @@ object Config : PreferenceConfig, DBConfig {
 
     var zygisk by dbSettings(Key.ZYGISK, Info.isEmulator)
     var suNotification by preferenceStrInt(Key.SU_NOTIFICATION, Value.NOTIFICATION_TOAST)
+    var confirmationTimeout by preferenceStrInt(Key.SU_REQUEST_TIMEOUT, GrantConfirmation.DEFAULT)
     var reviewDenials by dbSettings(Key.KITSUNE_REVIEW, false)
     var suMntNamespaceMode by dbSettings(Key.SU_MNT_NS, Value.NAMESPACE_MODE_REQUESTER)
     var suMultiuserMode by dbSettings(Key.SU_MULTIUSER_MODE, Value.MULTIUSER_MODE_OWNER_ONLY)

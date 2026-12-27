@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.ui.superuser
 
+import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.model.su.GrantDuration
 import com.topjohnwu.magisk.core.model.su.SuPolicy
 import org.junit.Assert.assertEquals
@@ -40,5 +41,24 @@ class GrantDurationTest {
     @Test(expected = ArithmeticException::class)
     fun integerOverflowCannotWrapToPermanent() {
         GrantDuration.TEN.deadline(Long.MAX_VALUE)
+    }
+
+    @Test
+    fun usesLegacyTimeoutChoicesAndDefault() {
+        val choices = listOf(10, 15, 20, 30, 45, 60)
+        assertEquals(choices, GrantConfirmation.seconds)
+        choices.forEach { assertEquals(it, GrantConfirmation.timeout(it)) }
+        assertEquals(10, GrantConfirmation.timeout(0))
+        assertEquals(10, GrantConfirmation.timeout(3600))
+    }
+
+    @Test
+    fun rejectsLateOrObscuredConfirmations() {
+        assertTrue(GrantConfirmation.canConfirm(1500L, 1499L, false))
+        assertFalse(GrantConfirmation.canConfirm(1500L, 1499L, true))
+        assertFalse(GrantConfirmation.canConfirm(1500L, 1500L, false))
+        assertEquals(2, GrantConfirmation.secondsLeft(1500L, 499L))
+        assertEquals(1, GrantConfirmation.secondsLeft(1500L, 500L))
+        assertEquals(0, GrantConfirmation.secondsLeft(1500L, 2600L))
     }
 }
