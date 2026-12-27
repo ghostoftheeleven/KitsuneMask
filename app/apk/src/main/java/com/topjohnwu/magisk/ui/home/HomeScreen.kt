@@ -275,8 +275,7 @@ fun HomeScreen(
                 )
             },
             second = {
-                PackageAccessCard()
-                dev.kitsunemask.bridge.DebugAccessCard()
+                ShizukuServiceCard()
                 KitsuneModuleCheck()
 
                 Text(

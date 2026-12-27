@@ -2,6 +2,15 @@
 
 История этого продолжения начинается с [Magisk v31.1](https://github.com/topjohnwu/Magisk/releases/tag/v31.1). Изменения Magisk до этой точки описаны в [истории upstream](docs/changes.md).
 
+## [31.1-kitsune.alpha.3](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.3)
+
+Переход с Alpha 2 выполняется вручную. [Проверьте](README.MD#проверка-apk) и установите `Kitsune-Mask-31.1-alpha.3.apk` поверх предыдущего менеджера. Код менеджера вырос до `3110003`. Код Magisk и API модулей остался `31100`. Для обновления службы на эмуляторе отдельно подготовьте [ramdisk той же версии](kitsune/AVD.md#обновление-поверх-предыдущей-сборки).
+
+- **[Служба Shizuku](kitsune/PACKAGES.md).** Карточка «Доступ приложений» (два клиента, 5 минут) заменена службой Shizuku в отдельном процессе: shell (UID 2000, по Wi-Fi отладке или команде с компьютера) или root (UID 0 через Magisk). Поддерживаются Shizuku API v13 — `ShizukuBinderWrapper`, полный жизненный цикл `UserService` и `newProcess`. Любое приложение с Shizuku API может запросить разрешение или быть предварительно одобрено в карточке на 5, 15 или 60 минут или до отзыва/остановки. Разрешения живут только в памяти службы. Служба переживает закрытие или force-stop менеджера, но не перезагрузку устройства. Старый скрипт `package_access.py` заменён на [service_command.py](kitsune/service_command.py) для запуска ADB-режима с компьютера. Карточка «Диагностика ADB» перенесена в «Настройки».
+- **Проверка APK** сверяет пакет, версии, подпись, ZIP-метаданные, ELF-заголовки семи библиотек на каждом из четырёх ABI и встроенный сертификат релизного ядра. Пины размера и SHA-256 для `Kitsune-Mask-31.1-alpha.3.apk` — в [release.json](kitsune/release.json).
+
+[Результаты тестов](kitsune/QA.md) · [Ограничения](kitsune/STATUS.md) · [Изменения после Alpha 2](https://github.com/ghostoftheeleven/KitsuneMask/compare/v31.1-kitsune.alpha.2...v31.1-kitsune.alpha.3)
+
 ## [31.1-kitsune.alpha.2](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.2)
 
 Переход с Alpha 1 выполняется вручную. [Проверьте](README.MD#проверка-apk) и установите `Kitsune-Mask-31.1-alpha.2.apk` поверх предыдущего менеджера. Код менеджера вырос до `3110002`. Код Magisk и API модулей остался `31100`. Для обновления службы на эмуляторе отдельно подготовьте [ramdisk той же версии](kitsune/AVD.md).

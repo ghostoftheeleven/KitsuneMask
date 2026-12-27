@@ -1,6 +1,6 @@
 # Проверка на эмуляторе Android SDK
 
-**Alpha 2 предназначена для отдельного AVD без личных данных.** Для первого запуска подойдёт AOSP Android 12, API 31, `default/x86_64`. У физического устройства другая загрузочная цепочка. Здесь нет инструкции для телефона.
+**Alpha 3 предназначена для отдельного AVD без личных данных.** Для первого запуска подойдёт AOSP Android 12, API 31, `default/x86_64`. У физического устройства другая загрузочная цепочка. Здесь нет инструкции для телефона.
 
 ## Перед началом
 
@@ -16,7 +16,7 @@ emulator -avd KitsuneTest -port 5554 -no-snapshot
 
 ```sh
 export ANDROID_SERIAL=emulator-5554
-APK="$HOME/Downloads/Kitsune-Mask-31.1-alpha.2.apk"
+APK="$HOME/Downloads/Kitsune-Mask-31.1-alpha.3.apk"
 adb -s "$ANDROID_SERIAL" emu avd name
 python3 -B kitsune/avd_check.py stock --serial "$ANDROID_SERIAL"
 ```
@@ -41,7 +41,7 @@ python3 -B kitsune/avd_check.py manager --serial "$ANDROID_SERIAL" --apk "$APK"
 emulator -avd KitsuneTest -port 5554 -no-snapshot -ramdisk "$TEST_DIR/kitsune.img" -feature -SystemAsRoot
 ```
 
-Откройте Kitsune Mask. Если появится запрос дополнительной настройки, подтвердите его, дождитесь перезагрузки и откройте приложение снова. На главной странице должны совпадать названия версий менеджера и ядра Magisk. Коды различаются намеренно. Для Alpha 2 это `3110002` и `31100`. После загрузки выполните в терминале с теми же `ANDROID_SERIAL` и `APK` следующую проверку.
+Откройте Kitsune Mask. Если появится запрос дополнительной настройки, подтвердите его, дождитесь перезагрузки и откройте приложение снова. На главной странице должны совпадать названия версий менеджера и ядра Magisk. Коды различаются намеренно. Для Alpha 3 это `3110003` и `31100`. После загрузки выполните в терминале с теми же `ANDROID_SERIAL` и `APK` следующую проверку.
 
 ```sh
 python3 -B kitsune/avd_check.py active --serial "$ANDROID_SERIAL" --apk "$APK"
@@ -74,4 +74,4 @@ python3 -B kitsune/qa_assets.py KitsuneSkip.zip --skip-mount
 
 Оба ZIP содержат описание и текстовые маркеры. В первом варианте после установки через менеджер и перезагрузки в `/system/fonts/kitsune-qa.txt` ожидается `kitsune`, а в `kitsune-order.txt` — `upstream`. Файл `kitsune-ignored.unsupported` должен отсутствовать. При отключении модуля и после установки варианта `skip_mount` с перезагрузкой оба маркера должны отсутствовать. Удалите тестовый модуль через менеджер и повторите проверку после перезапуска.
 
-[Матрица Alpha 2](QA.md) · [Параметры Android Emulator](https://developer.android.com/studio/run/emulator-commandline) · [Тесты Magisk](../docs/build.md)
+[Матрица Alpha 3](QA.md) · [Параметры Android Emulator](https://developer.android.com/studio/run/emulator-commandline) · [Тесты Magisk](../docs/build.md)

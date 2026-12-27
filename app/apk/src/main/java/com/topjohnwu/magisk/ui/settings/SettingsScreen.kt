@@ -239,6 +239,9 @@ fun SettingsContent(
                         )
                     }
                 }
+                Column {
+                    dev.kitsunemask.bridge.DebugAccessCard()
+                }
             },
         )
     }

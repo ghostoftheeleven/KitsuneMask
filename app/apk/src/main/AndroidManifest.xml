@@ -18,8 +18,8 @@
                 android:resource="@xml/manager_updates" />
         </provider>
         <provider
-            android:name="dev.kitsunemask.bridge.packages.PackageAccessProvider"
-            android:authorities="${applicationId}.packages"
+            android:name="dev.kitsunemask.bridge.service.ServiceBridgeProvider"
+            android:authorities="${applicationId}.kitsune.service"
             android:exported="true"
             android:permission="android.permission.DUMP" />
         <activity
