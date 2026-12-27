@@ -17,6 +17,17 @@ Root, компьютер и Shizuku для обновления менеджер
 - В [проекте](https://github.com/ghostoftheeleven/KitsuneMask/releases) должен быть ровно один готовый APK с ожидаемым именем и адресом в этом теге. При загрузке разрешены только HTTPS и переходы на хосты файлов GitHub. Размер ограничен 128 МиБ. Сверяются количество байтов и SHA-256 из поля `digest` GitHub. Сам по себе этот хеш не устанавливает авторство APK.
 - Менеджер проверяет имя пакета, имя версии, точный код версии и совпадение сертификата с установленной сборкой и [отпечатком проекта](release.json). Перед передачей файла установщику проверки выполняются повторно. Временный файл сохраняется в закрытом кэше приложения. Установщик получает доступ на чтение к конкретному проверенному APK. Окончательную проверку и установку выполняет Android.
 
+## Совместимость с Android 7
+
+В образе Android 7.0 из SDK нет части публичных корневых сертификатов, которые нужны для HTTPS на GitHub. [ISRG Root X1 появился в Android 7.1.1](https://letsencrypt.org/docs/certificate-compatibility/). Для API 24 и 25 применена [конфигурация сетевой безопасности Android](https://developer.android.com/privacy-and-security/security-config). Штатное хранилище доверенных сертификатов остаётся доступным. Дополнения ограничены [конкретными доменами](../app/apk/src/main/res/xml/update_network.xml).
+
+| Адрес | Дополнительные публичные корни для Android 7 |
+|---|---|
+| api.github.com, raw.githubusercontent.com, release-assets.githubusercontent.com, objects.githubusercontent.com | [ISRG Root X1 и X2](https://letsencrypt.org/certificates/) |
+| github.com | [Sectigo Public Server Authentication Root E46](https://www.sectigo.com/knowledge-base/detail/Sectigo-Root-Certificates) |
+
+Файлы взяты из системного набора доверенных центров сертификации на машине сборки. [Тесты](test_update_network.py) сверяют отпечатки SHA-256 и список адресов. На Android 8 и новее [используются системные настройки](../app/apk/src/main/res/xml-v26/update_network.xml). Проверки имени хоста, цепочки сертификатов HTTPS и подписи APK обязательны на всех версиях. Устанавливать сертификаты в систему вручную не требуется.
+
 ## Если обновление не предлагается
 
 При ограничении запросов GitHub повторите проверку позже. При несоответствии метаданных или сертификата сверьте тег, имя APK, подпись и контрольную сумму с [официальной страницей выпуска](https://github.com/ghostoftheeleven/KitsuneMask/releases). Сторонняя сборка с другим ключом не подходит для такого обновления.

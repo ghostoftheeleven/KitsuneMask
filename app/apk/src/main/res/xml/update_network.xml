@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 only. Keep the system trust store and restrict additional public CAs to exact hosts. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.github.com</domain>
+        <domain includeSubdomains="false">raw.githubusercontent.com</domain>
+        <domain includeSubdomains="false">release-assets.githubusercontent.com</domain>
+        <domain includeSubdomains="false">objects.githubusercontent.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/update_isrg_root_x1" />
+            <certificates src="@raw/update_isrg_root_x2" />
+        </trust-anchors>
+    </domain-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">github.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/update_sectigo_public_server_authentication_root_e46" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

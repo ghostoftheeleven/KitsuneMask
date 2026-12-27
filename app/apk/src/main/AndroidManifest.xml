@@ -5,7 +5,9 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <application android:localeConfig="@xml/locale_config">
+    <application
+        android:localeConfig="@xml/locale_config"
+        android:networkSecurityConfig="@xml/update_network">
         <provider
             android:name=".ui.home.UpdateFileProvider"
             android:authorities="${applicationId}.updates"
