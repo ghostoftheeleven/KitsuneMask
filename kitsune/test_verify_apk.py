@@ -1,5 +1,8 @@
 """Small synthetic payloads. Real APK signature and manifest are checked after assembly."""
+from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
+import tempfile
 import unittest
 from zipfile import ZipFile
 
@@ -36,6 +39,22 @@ class PackageTests(unittest.TestCase):
 
     def test_complete(self):
         self.check()
+
+    def test_published_identity_is_pinned_before_reading_package(self):
+        data = self.payload().getvalue()
+        record = {"version": self.version, "sha256": sha256(data).hexdigest(),
+                  "bytes": len(data), "certificate_sha256": "a" * 64}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "release.apk"
+            path.write_bytes(data)
+            self.assertEqual(verify_apk.published_identity(path, record), (self.version, "a" * 64))
+            for key, value in (("bytes", len(data) + 1), ("sha256", "0" * 64),
+                               ("certificate_sha256", ""), ("sha256", "no-pin")):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    verify_apk.published_identity(path, {**record, key: value})
+            path.write_bytes(b"X" + data[1:])
+            with self.assertRaises(ValueError):
+                verify_apk.published_identity(path, record)
 
     def test_missing_native_certificate(self):
         with self.assertRaisesRegex(ValueError, "Сертификат APK"):

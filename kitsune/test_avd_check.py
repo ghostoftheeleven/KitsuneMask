@@ -4,8 +4,12 @@ import tempfile
 import unittest
 import zipfile
 
-from avd_check import Emulator, check
-from qa_assets import write_fixture
+if __package__:
+    from .avd_check import Emulator, check
+    from .qa_assets import write_fixture
+else:
+    from avd_check import Emulator, check
+    from qa_assets import write_fixture
 
 
 PACKAGE = "dev.kitsunemask.manager"
