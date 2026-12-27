@@ -20,6 +20,8 @@ class UpstreamTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.git("init", "--template=", "-q", "-b", "kitsune")
+        # Do not race a background maintenance.lock in snapshot assertions.
+        self.git("config", "maintenance.auto", "false")
         self.git("config", "user.name", "Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
         self.commit("app settings", "base")

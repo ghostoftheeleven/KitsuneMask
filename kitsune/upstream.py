@@ -16,15 +16,19 @@ LATEST = "https://api.github.com/repos/topjohnwu/Magisk/releases/latest"
 UPSTREAM = "https://github.com/topjohnwu/Magisk.git"
 
 
-def git(repo, *args, allowed=(0,)):
+def git_environment():
     # Isolate object writes, refs and index even when launched by a Git hook.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(
         GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1",
         GIT_NO_REPLACE_OBJECTS="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
     )
+    return env
+
+
+def git(repo, *args, allowed=(0,)):
     result = subprocess.run(
-        ["git", "-c", "core.fsmonitor=false", *args], cwd=repo, env=env,
+        ["git", "-c", "core.fsmonitor=false", *args], cwd=repo, env=git_environment(),
         capture_output=True, timeout=180,
     )
     if result.returncode not in allowed:
