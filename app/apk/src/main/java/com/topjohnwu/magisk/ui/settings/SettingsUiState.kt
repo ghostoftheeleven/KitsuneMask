@@ -52,6 +52,8 @@ data class SettingsUiState(
     val selectedNotificationModeIndex: Int = 0,
     val confirmationTimeoutIndex: Int = 0,
     val reviewDenials: Boolean = false,
+    val reauthOnUpdate: Boolean = false,
+    val savingReauth: Boolean = false,
     val suRestrictEnabled: Boolean = false,
 
     // Active Modal Dialog

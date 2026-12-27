@@ -8,6 +8,7 @@ import com.topjohnwu.magisk.core.AppContext
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
+import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.R as CoreR
 import com.topjohnwu.magisk.core.ktx.toast
 import com.topjohnwu.magisk.core.model.ColorMode
@@ -21,6 +22,7 @@ import com.topjohnwu.magisk.ui.component.hasStrongBiometrics
 import com.topjohnwu.magisk.ui.navigation.Route
 import com.topjohnwu.magisk.view.Notifications
 import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,6 +78,7 @@ class SettingsViewModel : BaseViewModel() {
                 GrantConfirmation.timeout(Config.confirmationTimeout)
             ),
             reviewDenials = Info.showSuperUser && Const.USER_ID == 0 && Config.reviewDenials,
+            reauthOnUpdate = ServiceLocator.policyDB.updates.enabled,
             suRestrictEnabled = Config.suRestrict,
         ).withEnvironment()
     }
@@ -248,6 +251,23 @@ class SettingsViewModel : BaseViewModel() {
     fun setConfirmationTimeout(index: Int) {
         Config.confirmationTimeout = GrantConfirmation.seconds.getOrNull(index) ?: return
         _uiState.update { it.copy(confirmationTimeoutIndex = index) }
+    }
+
+    fun setReauthOnUpdate(enabled: Boolean) {
+        val updates = ServiceLocator.policyDB.updates
+        if (!updates.available || _uiState.value.savingReauth) return
+        _uiState.update { it.copy(savingReauth = true) }
+        viewModelScope.launch {
+            try {
+                updates.configure(enabled)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast(CoreR.string.kitsune_reauth_error)
+            } finally {
+                _uiState.update { it.copy(savingReauth = false, reauthOnUpdate = updates.enabled) }
+            }
+        }
     }
 
     fun setSuRestrict(enabled: Boolean) {

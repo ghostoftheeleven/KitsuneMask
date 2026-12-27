@@ -4,4 +4,7 @@
     <string name="kitsune_review_denied">Запрос прав суперпользователя отклонён</string>
     <string name="kitsune_review_package">Для %1$s (UID %2$d) нет правила. Нажмите, чтобы открыть Superuser и проверить доступ.</string>
     <string name="kitsune_review_shared">Несколько приложений используют UID %1$d. Проверьте их общий доступ в Superuser.</string>
+    <string name="kitsune_reauth_title">Отзывать доступ после обновлений</string>
+    <string name="kitsune_reauth_summary">При открытии Kitsune отзывать права обновлённых приложений владельца. Для общего UID доступ теряют все его приложения. До проверки старые правила могут действовать.</string>
+    <string name="kitsune_reauth_error">Не удалось проверить разрешения после изменения приложения. Проверьте правила в Superuser.</string>
 </resources>

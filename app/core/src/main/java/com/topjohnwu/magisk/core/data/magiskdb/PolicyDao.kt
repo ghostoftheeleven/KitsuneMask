@@ -9,6 +9,7 @@ import com.topjohnwu.magisk.core.model.su.SuPolicy
 private const val SELECT_QUERY = "SELECT *"
 
 class PolicyDao : MagiskDB() {
+    val updates = AppUpdateGuard(this)
 
     suspend fun deleteOutdated() {
         val query = "DELETE FROM ${Table.POLICY} WHERE " +
@@ -16,7 +17,7 @@ class PolicyDao : MagiskDB() {
         exec(query)
     }
 
-    suspend fun delete(uid: Int) {
+    suspend fun delete(uid: Int) = updates.delete(uid) {
         val query = "DELETE FROM ${Table.POLICY} WHERE uid=${normalizeUid(uid)}"
         exec(query)
     }
@@ -26,7 +27,7 @@ class PolicyDao : MagiskDB() {
         return exec(query, ::toPolicy).firstOrNull()
     }
 
-    suspend fun update(policy: SuPolicy) {
+    suspend fun update(policy: SuPolicy) = updates.write(policy) {
         policy.uid = normalizeUid(policy.uid)
         val map = policy.toMap()
         if (!Const.Version.atLeast_25_0()) {
@@ -35,6 +36,14 @@ class PolicyDao : MagiskDB() {
         }
         val query = "REPLACE INTO ${Table.POLICY} ${map.toQuery()}"
         exec(query)
+    }
+
+    // Queued edits must not recreate grants revoked by an update check.
+    suspend fun editExisting(policy: SuPolicy) = updates.write(policy) {
+        val logging = if (policy.logging) 1 else 0
+        val notify = if (policy.notification) 1 else 0
+        exec("UPDATE ${Table.POLICY} SET policy=${policy.policy},logging=$logging,notification=$notify " +
+            "WHERE uid=${normalizeUid(policy.uid)} AND until=${policy.until}")
     }
 
     suspend fun fetchAll(): List<SuPolicy> {

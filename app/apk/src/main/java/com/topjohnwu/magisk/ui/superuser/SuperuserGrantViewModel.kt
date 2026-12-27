@@ -75,6 +75,29 @@ class SuperuserGrantViewModel(
 
     private val _allApps = MutableStateFlow<List<SuGrantAppState>>(emptyList())
 
+    init {
+        // A package check can revoke access while this picker is in the
+        // back stack. Refresh the switches without moving rows mid-gesture.
+        viewModelScope.launch {
+            SuEvents.policyChanged.collect {
+                if (_allApps.value.isEmpty()) return@collect
+                writeLock.withLock {
+                    val rules = policyDB.fetchAll().associateBy { it.uid }
+                    _allApps.update { apps ->
+                        apps.map { app ->
+                            val policy = rules[PolicyDao.normalizeUid(app.info.uid)]
+                            app.copy(
+                                isGranted = policy != null && policy.policy >= SuPolicy.ALLOW,
+                                until = policy?.until ?: 0L,
+                            )
+                        }
+                    }
+                    observeNextExpiry()
+                }
+            }
+        }
+    }
+
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 

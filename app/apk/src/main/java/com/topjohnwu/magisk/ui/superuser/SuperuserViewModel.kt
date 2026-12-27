@@ -15,6 +15,7 @@ import com.topjohnwu.magisk.core.data.magiskdb.PolicyDao
 import com.topjohnwu.magisk.core.ktx.getLabel
 import com.topjohnwu.magisk.core.model.su.SuPolicy
 import com.topjohnwu.magisk.core.su.SuEvents
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -190,10 +191,14 @@ class SuperuserViewModel(
             try {
                 writeLock.withLock {
                     // Skip if the policy was deleted while this write was queued
-                    if (_uiState.value.policies.any { it.uid == uid }) db.update(policy)
+                    if (_uiState.value.policies.any { it.uid == uid }) db.editExisting(policy)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast(R.string.kitsune_policy_write_failed)
+                SuEvents.notifyPolicyChanged()
             } finally {
-                // Use the original key: db.update() normalizes the uid of the policy object
                 pendingWrites.remove(uid, policy)
             }
         }

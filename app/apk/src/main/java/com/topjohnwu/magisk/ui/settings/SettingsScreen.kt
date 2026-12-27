@@ -100,6 +100,7 @@ fun SettingsScreen(
         onNamespaceModeSelected = viewModel::setNamespaceMode,
         onNotificationModeSelected = viewModel::setNotificationMode,
         onTimeoutSelected = viewModel::setConfirmationTimeout,
+        onToggleReauth = { enabled -> requireAuth { viewModel.setReauthOnUpdate(enabled) } },
         onToggleReview = { enabled ->
             if (enabled) enableReview() else requireAuth { viewModel.setReviewDenials(false) }
         },
@@ -133,6 +134,7 @@ fun SettingsContent(
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
     onTimeoutSelected: (Int) -> Unit,
+    onToggleReauth: (Boolean) -> Unit,
     onToggleReview: (Boolean) -> Unit,
     onToggleSuRestrict: (Boolean) -> Unit,
     onDismissDialog: () -> Unit,
@@ -231,6 +233,7 @@ fun SettingsContent(
                             onNamespaceModeSelected = onNamespaceModeSelected,
                             onNotificationModeSelected = onNotificationModeSelected,
                             onTimeoutSelected = onTimeoutSelected,
+                            onToggleReauth = onToggleReauth,
                             onToggleReview = onToggleReview,
                             onToggleSuRestrict = onToggleSuRestrict,
                         )
@@ -484,6 +487,7 @@ private fun SuperuserSection(
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
     onTimeoutSelected: (Int) -> Unit,
+    onToggleReauth: (Boolean) -> Unit,
     onToggleReview: (Boolean) -> Unit,
     onToggleSuRestrict: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -581,6 +585,17 @@ private fun SuperuserSection(
                 summary = stringResource(CoreR.string.kitsune_review_summary),
                 checked = uiState.reviewDenials,
                 onCheckedChange = onToggleReview
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+            SettingsSwitch(
+                title = stringResource(CoreR.string.kitsune_reauth_title),
+                summary = stringResource(CoreR.string.kitsune_reauth_summary),
+                checked = uiState.reauthOnUpdate,
+                enabled = !uiState.savingReauth,
+                onCheckedChange = onToggleReauth
             )
         }
 

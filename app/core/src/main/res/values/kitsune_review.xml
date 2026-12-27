@@ -4,4 +4,7 @@
     <string name="kitsune_review_denied">Superuser request denied</string>
     <string name="kitsune_review_package">%1$s (UID %2$d) has no rule. Tap to open Superuser and review access.</string>
     <string name="kitsune_review_shared">Several apps share UID %1$d. Review them together in Superuser.</string>
+    <string name="kitsune_reauth_title">Revoke access after app updates</string>
+    <string name="kitsune_reauth_summary">When you open Kitsune, revoke grants for changed owner apps, including shared UIDs. Existing grants can still work until this check.</string>
+    <string name="kitsune_reauth_error">Could not verify access after an app change. Review the rules in Superuser.</string>
 </resources>
