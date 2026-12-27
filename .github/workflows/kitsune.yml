@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: kitsune-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -25,7 +29,12 @@ jobs:
           python3 -B -m unittest discover -s kitsune -v
       - uses: ./.github/actions/setup
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+        shell: bash
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.1/android.jar" ||
+                ! -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0"
+          fi
       - name: Build debug manager and check all ABIs
         run: |
           ./build.py -v native
