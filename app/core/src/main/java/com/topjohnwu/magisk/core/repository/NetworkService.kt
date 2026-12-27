@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.core.repository
 
+import com.topjohnwu.magisk.core.KitsuneRelease
 import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Config.Value.BETA_CHANNEL
@@ -24,7 +25,7 @@ class NetworkService(
     private val raw: RawUrl,
     private val api: GithubApiServices,
 ) {
-    suspend fun fetchUpdate() = safe {
+    suspend fun fetchUpdate(): UpdateInfo? = if (!KitsuneRelease.hasFeed) null else safe {
         var info = when (Config.updateChannel) {
             DEFAULT_CHANNEL -> if (BuildConfig.DEBUG) fetchDebugUpdate() else fetchStableUpdate()
             STABLE_CHANNEL -> fetchStableUpdate()
@@ -43,7 +44,7 @@ class NetworkService(
         info
     }
 
-    suspend fun fetchUpdate(version: Int) = safe {
+    suspend fun fetchUpdate(version: Int): UpdateInfo? = if (!KitsuneRelease.hasFeed) null else safe {
         findRelease { it.versionCode == version }.asInfo()
     }
 

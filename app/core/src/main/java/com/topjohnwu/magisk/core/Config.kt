@@ -3,10 +3,13 @@ package com.topjohnwu.magisk.core
 import androidx.core.content.edit
 import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.model.ColorMode
+import com.topjohnwu.magisk.core.model.SuAuthMode
 import com.topjohnwu.magisk.core.repository.DBConfig
 import com.topjohnwu.magisk.core.repository.PreferenceConfig
+import com.topjohnwu.magisk.core.repository.SuAuthSettings
 import com.topjohnwu.magisk.core.utils.LocaleSetting
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.runBlocking
 
 object Config : PreferenceConfig, DBConfig {
 
@@ -83,7 +86,7 @@ object Config : PreferenceConfig, DBConfig {
     var safetyNotice by preference(Key.SAFETY, true)
     var darkTheme by preference(Key.DARK_THEME, -1)
     var themeOrdinal by preference(Key.THEME_ORDINAL, 0)
-    var colorMode by preference(Key.COLOR_MODE, ColorMode.MONET_SYSTEM.value)
+    var colorMode by preference(Key.COLOR_MODE, ColorMode.SYSTEM.value)
 
     private var checkUpdatePrefs by preference(Key.CHECK_UPDATES, true)
     private var localePrefs by preference(Key.LOCALE, "")
@@ -98,7 +101,7 @@ object Config : PreferenceConfig, DBConfig {
     var downloadDir by preference(Key.DOWNLOAD_DIR, "")
     var randName by preference(Key.RAND_NAME, true)
     var checkUpdate
-        get() = checkUpdatePrefs
+        get() = KitsuneRelease.hasFeed && checkUpdatePrefs
         set(value) {
             if (checkUpdatePrefs != value) {
                 checkUpdatePrefs = value
@@ -116,23 +119,24 @@ object Config : PreferenceConfig, DBConfig {
     var suNotification by preferenceStrInt(Key.SU_NOTIFICATION, Value.NOTIFICATION_TOAST)
     var suMntNamespaceMode by dbSettings(Key.SU_MNT_NS, Value.NAMESPACE_MODE_REQUESTER)
     var suMultiuserMode by dbSettings(Key.SU_MULTIUSER_MODE, Value.MULTIUSER_MODE_OWNER_ONLY)
-    private var suBiometric by dbSettings(Key.SU_BIOMETRIC, false)
-    var suAuth
-        get() = Info.isDeviceSecure && suBiometric
-        set(value) {
-            suBiometric = value
-        }
+    private val authSetting by lazy { SuAuthSettings(settingsDB, Key.SU_BIOMETRIC) }
+    val suAuthMode get() = authSetting.mode
+    val suAuth get() = suAuthMode != SuAuthMode.DISABLED
+
+    suspend fun setSuAuthMode(mode: SuAuthMode) = authSetting.save(mode)
+
     var suRestrict by preference(Key.SU_RESTRICT, false)
 
     private const val SU_FINGERPRINT = "su_fingerprint"
     private const val UPDATE_CHANNEL = "update_channel"
 
     fun init() {
+        // SplashController initializes settings off the UI thread after shell startup.
+        val authLoaded = Info.env.isActive && runBlocking {
+            authSetting.load(prefs.getBoolean(SU_FINGERPRINT, false))
+        }
         prefs.edit {
-            // Migrate su_fingerprint
-            if (prefs.getBoolean(SU_FINGERPRINT, false))
-                suBiometric = true
-            remove(SU_FINGERPRINT)
+            if (authLoaded) remove(SU_FINGERPRINT)
 
             // Migrate update_channel
             prefs.getString(UPDATE_CHANNEL, null)?.let {

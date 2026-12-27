@@ -97,7 +97,7 @@ fun dynamicColorScheme(
     )
 }
 
-val MagiskAccentColor = Color(0xFF00AF9C)
+val MagiskAccentColor = Color(0xFFFF004C)
 
 object ThemeState {
     var colorMode by mutableIntStateOf(Config.colorMode)

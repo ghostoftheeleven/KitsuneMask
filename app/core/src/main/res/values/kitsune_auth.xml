@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="kitsune_auth_modes">
+        <item>Off</item>
+        <item>Device screen lock</item>
+        <item>Strong biometrics only</item>
+    </string-array>
+    <string name="kitsune_auth_prompt">Confirm this action in Kitsune Mask</string>
+    <string name="kitsune_auth_unavailable">Strong biometrics are unavailable. Check enrollment and sensor availability on Android 11 or later.</string>
+    <string name="kitsune_auth_failed">Could not start authentication. No changes were made.</string>
+    <string name="kitsune_auth_save_failed">Could not verify the saved authentication setting.</string>
+    <string name="kitsune_auth_unreadable">Authentication settings are unavailable. Restart the app to retry.</string>
+</resources>

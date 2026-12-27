@@ -1,45 +1,34 @@
-![](docs/images/logo.png)
+# Kitsune Mask
 
-[![Downloads](https://img.shields.io/badge/dynamic/json?color=green&label=Downloads&query=totalString&url=https%3A%2F%2Fraw.githubusercontent.com%2Ftopjohnwu%2Fmagisk-files%2Fcount%2Fcount.json&cacheSeconds=1800)](https://raw.githubusercontent.com/topjohnwu/magisk-files/count/count.json)
+Экспериментальное продолжение [Kitsune Mask от HuskyDG](https://github.com/DamnVinhHung/Magisk/tree/1eecd4b8223a6ccae4006ec2267a44c95b62ecae) на базе [Magisk 31.1 от topjohnwu](https://github.com/topjohnwu/Magisk/releases/tag/v31.1). Это независимый проект сообщества. Авторы Magisk, HuskyDG и Google не отвечают за эту сборку.
 
-#### This is not an officially supported Google product
+**Статус — отладочная сборка для эмулятора. Не прошивайте её.** Установка системной части, обновление со старого Kitsune и восстановление телефона не проверены. APK подписан локальным отладочным ключом. У менеджера собственный идентификатор `dev.kitsunemask.manager`. Отдельный идентификатор не изолирует системные данные двух установок.
 
-## Introduction
+- [Что перенесено и как это проверять](kitsune/STATUS.md)
+- [Обновление исходников вслед за Magisk](kitsune/UPSTREAM.md)
+- [Проверка автономной копии старой базы](kitsune/MIGRATION.md)
 
-Magisk is a suite of open source software for customizing Android, supporting devices higher than Android 7.0.<br>
-Some highlight features:
+## Сборка для разработки
 
-- **MagiskSU**: Provide root access for applications
-- **Magisk Modules**: Modify read-only partitions by installing modules
-- **MagiskBoot**: The most complete tool for unpacking and repacking Android boot images
-- **Zygisk**: Run code in every Android applications' processes
+Исходный репозиторий должен содержать историю и тег базы. Нужны Git 2.38+, Python 3.8+, JDK 25, Android SDK Platform 37.1 и Build Tools 37.0.0. Укажите `ANDROID_HOME` и `JAVA_HOME`. Для SDK и ONDK используйте пути без пробелов. Инструкции по установке инструментов есть в [документации Magisk](docs/build.md).
 
-## Downloads
+```sh
+git submodule update --init --recursive
+python3 -B kitsune/upstream.py
+python3 -B -m unittest discover -s kitsune -v
+./build.py ndk
+./build.py native
+./build.py app
+export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+scripts/env.py python3 -B kitsune/verify_apk.py
+(cd app && ../scripts/env.py ./gradlew :apk:testDebugUnitTest :apk:lintDebug :core:lintDebug)
+```
 
-[Github](https://github.com/topjohnwu/Magisk/releases) is the only source where you can get official Magisk information and downloads.
+Результат сборки находится в `out/app-debug.apk`. Проверка подписи подтверждает целостность APK. Удостоверение личности издателя потребует отдельного ключа выпуска. Задание [Kitsune Mask](.github/workflows/kitsune.yml) повторяет проверки для ветки `kitsune` без публикации файлов.
 
-## Useful Links
+## Авторы и исходники
 
-- [Installation Instruction](https://topjohnwu.github.io/Magisk/install.html)
-- [Building and Development](https://topjohnwu.github.io/Magisk/build.html)
-- [Magisk Documentation](https://topjohnwu.github.io/Magisk/)
-- [Zygisk module sample](https://github.com/topjohnwu/zygisk-module-sample)
-
-## Bug Reports
-
-**Only bug reports from Debug builds will be accepted.**
-
-For installation issues, upload both boot image and install logs.<br>
-For Magisk issues, upload boot logcat or dmesg.<br>
-For Magisk app crashes, record and upload the logcat when the crash occurs.
-
-## Translation Contributions
-
-Default string resources for the Magisk app are located here:
-
-- `app/core/src/main/res/values/strings.xml`
-
-Translate each and place them in the respective locations (`[module]/src/main/res/values-[lang]/strings.xml`).
+Системные компоненты MagiskSU, MagiskBoot, Magisk Modules и Zygisk взяты из [Magisk](https://github.com/topjohnwu/Magisk). Оформление и варианты подтверждения действий основаны на [Kitsune Mask 27001](https://github.com/DamnVinhHung/Magisk/tree/1eecd4b8223a6ccae4006ec2267a44c95b62ecae). Благодарим HuskyDG, topjohnwu и участников обоих проектов. Документация в `docs/` описывает исходный Magisk. Публичного канала релизов этого форка пока нет.
 
 ## License
 

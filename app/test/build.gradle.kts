@@ -7,6 +7,7 @@ android {
 
     defaultConfig {
         applicationId = "com.topjohnwu.magisk.test"
+        manifestPlaceholders["managerId"] = Config.applicationId
         versionCode = 1
         versionName = "1.0"
         proguardFile("proguard-rules.pro")

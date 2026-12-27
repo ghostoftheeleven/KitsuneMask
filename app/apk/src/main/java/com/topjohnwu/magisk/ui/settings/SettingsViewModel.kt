@@ -11,10 +11,12 @@ import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R as CoreR
 import com.topjohnwu.magisk.core.ktx.toast
 import com.topjohnwu.magisk.core.model.ColorMode
+import com.topjohnwu.magisk.core.model.SuAuthMode
 import com.topjohnwu.magisk.core.utils.LocaleSetting
 import com.topjohnwu.magisk.core.utils.MediaStoreUtils
 import com.topjohnwu.magisk.core.utils.RootUtils
 import com.topjohnwu.magisk.ui.ThemeState
+import com.topjohnwu.magisk.ui.component.hasStrongBiometrics
 import com.topjohnwu.magisk.ui.navigation.Route
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,8 +83,8 @@ class SettingsViewModel : BaseViewModel() {
             isMagiskInstalled = isMagiskInstalled,
             isSuperUserAvailable = isSuperUserAvailable,
             isDeviceSecure = Info.isDeviceSecure,
-            // Config.suAuth also depends on whether the device is secure
-            suAuthEnabled = Config.suAuth,
+            suAuthMode = Config.suAuthMode,
+            strongBiometricsAvailable = hasStrongBiometrics(AppContext),
             // Turned off when the notification permission is denied on startup
             checkUpdateEnabled = Config.checkUpdate,
         )
@@ -205,9 +207,14 @@ class SettingsViewModel : BaseViewModel() {
         navigateTo(Route.DenyList)
     }
 
-    fun setSuAuth(enabled: Boolean) {
-        Config.suAuth = enabled
-        _uiState.update { it.copy(suAuthEnabled = enabled) }
+    fun setSuAuthMode(mode: SuAuthMode) {
+        if (_uiState.value.savingAuthMode || !Info.isDeviceSecure) return
+        _uiState.update { it.copy(savingAuthMode = true) }
+        viewModelScope.launch {
+            val verified = Config.setSuAuthMode(mode)
+            _uiState.update { it.copy(suAuthMode = Config.suAuthMode, savingAuthMode = false) }
+            if (!verified) showToast(CoreR.string.kitsune_auth_save_failed)
+        }
     }
 
     fun setMultiuserMode(index: Int) {

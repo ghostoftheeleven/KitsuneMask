@@ -21,6 +21,7 @@ object Config {
     val abiList: List<String> get() = get("abiList")?.split(",") ?: ABI_SUPPORT_LIST
 
     // Properties from gradle.properties, should always exist
+    val applicationId: String get() = requireNotNull(get("magisk.applicationId"))
     val versionCode: Int get() = get("magisk.versionCode")!!.toInt()
 }
 

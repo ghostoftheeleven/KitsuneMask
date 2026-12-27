@@ -15,7 +15,10 @@
     <string name="app_changelog">Изменения</string>
     <string name="loading">Загрузка…</string>
     <string name="update">Обновить</string>
-    <string name="not_available">Не установлен</string>
+    <string name="not_available">Недоступно</string>
+    <string name="not_installed">Не установлен</string>
+    <string name="enabled">Включён</string>
+    <string name="disabled">Отключён</string>
     <string name="hide">Скрыть</string>
     <string name="home_package">Имя пакета</string>
     <string name="home_app_title">Приложение</string>
@@ -25,7 +28,7 @@
     <string name="home_follow_title">Подпишитесь</string>
     <string name="home_item_source">Исходный код</string>
     <string name="home_support_content">Magisk был и всегда будет бесплатным и открытым проектом. Однако Вы всегда можете поддержать нас, отправив небольшое пожертвование.</string>
-    <string name="home_installed_version">Текущая версия</string>
+    <string name="home_installed_version">Версия</string>
     <string name="home_latest_version">Последняя версия</string>
     <string name="invalid_update_channel">Некорректный канал обновлений</string>
     <string name="uninstall_magisk_title">Удаление Magisk</string>
@@ -143,6 +146,13 @@
     <string name="settings_hosts_toast">Модуль для внесистемного hosts файла установлен</string>
     <string name="superuser_notification">Уведомления суперпользователя</string>
 
+    <string name="settings_color_mode">Цветовая тема</string>
+    <string name="color_mode_system">Kitsune (как в системе)</string>
+    <string name="color_mode_light">Kitsune (светлая)</string>
+    <string name="color_mode_dark">Kitsune (тёмная)</string>
+    <string name="color_mode_monet_system">Monet (как в системе)</string>
+    <string name="color_mode_monet_light">Monet (светлая)</string>
+    <string name="color_mode_monet_dark">Monet (тёмная)</string>
     <string name="settings_su_auth_title">Аутентификация пользователя</string>
     <string name="settings_su_auth_summary">Требовать аутентификацию пользователя при запросах Superuser</string>
     <string name="settings_su_auth_insecure">На устройстве не настроен метод аутентификации</string>

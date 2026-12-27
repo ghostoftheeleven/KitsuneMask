@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kitsune_notice">Экспериментальная сборка сообщества на базе Magisk. Установка на устройство и восстановление не проверены. Не прошивайте эту версию.</string>
+    <string name="kitsune_local">Локальная сборка · Обновления вручную</string>
+    <string name="kitsune_support">Поддержать проект Magisk</string>
+    <string name="kitsune_credits">Разработчики Kitsune и Magisk</string>
+</resources>

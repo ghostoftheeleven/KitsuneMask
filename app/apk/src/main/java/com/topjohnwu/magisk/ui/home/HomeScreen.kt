@@ -2,10 +2,12 @@ package com.topjohnwu.magisk.ui.home
 
 import android.os.Build
 import android.os.PowerManager
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -75,9 +78,11 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.topjohnwu.magisk.R
+import com.topjohnwu.magisk.core.KitsuneRelease
 import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
+import com.topjohnwu.magisk.ui.MagiskAccentColor
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.download.DownloadEngine
 import com.topjohnwu.magisk.core.download.Subject
@@ -189,7 +194,7 @@ fun HomeScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(CoreR.string.section_home)) },
+                title = { Text(stringResource(CoreR.string.kitsune_name)) },
                 scrollBehavior = scrollBehavior,
                 actions = {
                     if (Info.env.isActive) {
@@ -252,8 +257,10 @@ fun HomeScreen(
                 )
             },
             second = {
+                KitsuneModuleCheck()
+
                 Text(
-                    text = stringResource(CoreR.string.home_support_title),
+                    text = stringResource(CoreR.string.kitsune_support),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -263,7 +270,7 @@ fun HomeScreen(
                 SupportCard(onLinkClicked = viewModel::onLinkPressed)
 
                 Text(
-                    text = stringResource(CoreR.string.home_follow_title),
+                    text = stringResource(CoreR.string.kitsune_credits),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -389,7 +396,7 @@ private fun NoticeCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(CoreR.string.home_notice_content),
+                text = stringResource(CoreR.string.kitsune_notice),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier
@@ -549,15 +556,14 @@ private fun AppCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_manager),
+                    Image(
+                        painter = painterResource(CoreR.drawable.ic_magisk),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(48.dp).background(MagiskAccentColor, CircleShape)
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(
-                        text = stringResource(CoreR.string.home_app_title),
+                        text = stringResource(CoreR.string.kitsune_name),
                         style = MaterialTheme.typography.titleLarge
                     )
                 }
@@ -572,7 +578,14 @@ private fun AppCard(
 
             Spacer(Modifier.height(16.dp))
 
-            if (state != HomeViewModel.State.LOADING) {
+            if (!KitsuneRelease.hasFeed) {
+                Text(
+                    text = stringResource(CoreR.string.kitsune_local),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            } else if (state != HomeViewModel.State.LOADING) {
                 AppDetailRow(label = stringResource(CoreR.string.home_latest_version), value = remoteVersion)
             }
             AppDetailRow(label = stringResource(CoreR.string.home_installed_version), value = version)
@@ -595,7 +608,7 @@ private fun AppDetailRow(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
@@ -603,6 +616,7 @@ private fun AppDetailRow(
     ) {
         Text(
             text = label,
+            modifier = Modifier.padding(end = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -735,6 +749,9 @@ private data class LinkInfo(val label: Int, val icon: Int, val url: String)
 private data class DeveloperInfo(val name: String, val links: List<LinkInfo>)
 
 private val developers = listOf(
+    DeveloperInfo("HuskyDG", listOf(
+        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/DamnVinhHung/Magisk/tree/kitsune"),
+    )),
     DeveloperInfo("topjohnwu", listOf(
         LinkInfo(CoreR.string.twitter, CoreR.drawable.ic_twitter, "https://x.com/topjohnwu"),
         LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, Const.Url.SOURCE_CODE_URL),

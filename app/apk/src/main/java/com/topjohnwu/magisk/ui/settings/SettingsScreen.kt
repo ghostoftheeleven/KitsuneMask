@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import com.topjohnwu.magisk.core.KitsuneRelease
+import com.topjohnwu.magisk.core.model.SuAuthMode
 import com.topjohnwu.magisk.core.utils.LocaleSetting
 import com.topjohnwu.magisk.core.utils.MediaStoreUtils
 import com.topjohnwu.magisk.ui.component.AdaptiveColumns
@@ -87,10 +89,8 @@ fun SettingsScreen(
         onToggleDenyList = viewModel::toggleDenyList,
         // Drop taps while a screen transition runs, so a quick second tap can't push again
         onNavigateToDenyList = dropUnlessResumed { viewModel.navigateToDenyList() },
-        onToggleSuAuth = { newValue ->
-            requireAuth(force = true) {
-                viewModel.setSuAuth(newValue)
-            }
+        onAuthModeSelected = { mode ->
+            requireAuth.changeMode(mode) { viewModel.setSuAuthMode(mode) }
         },
         onMultiuserModeSelected = viewModel::setMultiuserMode,
         onNamespaceModeSelected = viewModel::setNamespaceMode,
@@ -120,7 +120,7 @@ fun SettingsContent(
     onToggleZygisk: (Boolean) -> Unit,
     onToggleDenyList: (Boolean) -> Unit,
     onNavigateToDenyList: () -> Unit,
-    onToggleSuAuth: (Boolean) -> Unit,
+    onAuthModeSelected: (SuAuthMode) -> Unit,
     onMultiuserModeSelected: (Int) -> Unit,
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
@@ -216,7 +216,7 @@ fun SettingsContent(
                     Column {
                         SuperuserSection(
                             uiState = uiState,
-                            onToggleSuAuth = onToggleSuAuth,
+                            onAuthModeSelected = onAuthModeSelected,
                             onMultiuserModeSelected = onMultiuserModeSelected,
                             onNamespaceModeSelected = onNamespaceModeSelected,
                             onNotificationModeSelected = onNotificationModeSelected,
@@ -315,31 +315,33 @@ private fun AppSettingsSection(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
-        // Update Channel
-        SettingsDropdown(
-            title = stringResource(CoreR.string.settings_update_channel_title),
-            items = stringArrayResource(CoreR.array.update_channel).asList(),
-            selectedIndex = uiState.selectedUpdateChannelIndex,
-            onSelectedIndexChange = onUpdateChannelSelected
-        )
+        if (KitsuneRelease.hasFeed) {
+            // Update Channel
+            SettingsDropdown(
+                title = stringResource(CoreR.string.settings_update_channel_title),
+                items = stringArrayResource(CoreR.array.update_channel).asList(),
+                selectedIndex = uiState.selectedUpdateChannelIndex,
+                onSelectedIndexChange = onUpdateChannelSelected
+            )
 
-        // Update Channel URL (for custom channel)
-        if (uiState.isCustomChannel) {
+            // Update Channel URL (for custom channel)
+            if (uiState.isCustomChannel) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingsArrow(
+                    title = stringResource(CoreR.string.settings_update_custom),
+                    summary = uiState.customChannelUrl.ifBlank { null },
+                    onClick = onOpenCustomUrlDialog
+                )
+            }
+
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
-            SettingsArrow(
-                title = stringResource(CoreR.string.settings_update_custom),
-                summary = uiState.customChannelUrl.ifBlank { null },
-                onClick = onOpenCustomUrlDialog
-            )
         }
-
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
 
         // DoH Toggle
         SettingsSwitch(
@@ -354,18 +356,20 @@ private fun AppSettingsSection(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         )
 
-        // Update Checker
-        SettingsSwitch(
-            title = stringResource(CoreR.string.settings_check_update_title),
-            summary = stringResource(CoreR.string.settings_check_update_summary),
-            checked = uiState.checkUpdateEnabled,
-            onCheckedChange = onToggleCheckUpdate
-        )
+        if (KitsuneRelease.hasFeed) {
+            // Update Checker
+            SettingsSwitch(
+                title = stringResource(CoreR.string.settings_check_update_title),
+                summary = stringResource(CoreR.string.settings_check_update_summary),
+                checked = uiState.checkUpdateEnabled,
+                onCheckedChange = onToggleCheckUpdate
+            )
 
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+        }
 
         // Download Path
         SettingsArrow(
@@ -463,7 +467,7 @@ private fun MagiskSection(
 @Composable
 private fun SuperuserSection(
     uiState: SettingsUiState,
-    onToggleSuAuth: (Boolean) -> Unit,
+    onAuthModeSelected: (SuAuthMode) -> Unit,
     onMultiuserModeSelected: (Int) -> Unit,
     onNamespaceModeSelected: (Int) -> Unit,
     onNotificationModeSelected: (Int) -> Unit,
@@ -476,16 +480,23 @@ private fun SuperuserSection(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
-        // Authentication
-        SettingsSwitch(
+        val authModes = stringArrayResource(CoreR.array.kitsune_auth_modes).asList()
+        val unreadable = uiState.suAuthMode == SuAuthMode.UNAVAILABLE
+        val unavailable = !uiState.strongBiometricsAvailable &&
+            uiState.suAuthMode == SuAuthMode.BIOMETRIC
+        SettingsDropdown(
             title = stringResource(CoreR.string.settings_su_auth_title),
-            summary = stringResource(
-                if (uiState.isDeviceSecure) CoreR.string.settings_su_auth_summary
-                else CoreR.string.settings_su_auth_insecure
-            ),
-            checked = uiState.suAuthEnabled,
-            enabled = uiState.isDeviceSecure,
-            onCheckedChange = onToggleSuAuth
+            summary = when {
+                unreadable -> stringResource(CoreR.string.kitsune_auth_unreadable)
+                !uiState.isDeviceSecure -> stringResource(CoreR.string.settings_su_auth_insecure)
+                unavailable -> stringResource(CoreR.string.kitsune_auth_unavailable)
+                else -> null
+            },
+            items = if (uiState.strongBiometricsAvailable || unavailable) authModes
+                else authModes.dropLast(1),
+            selectedIndex = uiState.suAuthMode.value,
+            enabled = uiState.isDeviceSecure && !uiState.savingAuthMode && !unavailable && !unreadable,
+            onSelectedIndexChange = { onAuthModeSelected(SuAuthMode.fromStored(it)) }
         )
 
         if (uiState.isMultiuserSupported) {

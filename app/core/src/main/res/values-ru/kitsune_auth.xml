@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="kitsune_auth_modes">
+        <item>Выключено</item>
+        <item>Блокировка экрана</item>
+        <item>Только надёжная биометрия</item>
+    </string-array>
+    <string name="kitsune_auth_prompt">Подтвердите действие в Kitsune Mask</string>
+    <string name="kitsune_auth_unavailable">Надёжная биометрия недоступна. Требуется Android 11 или новее. Проверьте датчик и настройки биометрии.</string>
+    <string name="kitsune_auth_failed">Не удалось запустить проверку. Изменения не внесены.</string>
+    <string name="kitsune_auth_save_failed">Не удалось проверить сохранение настройки аутентификации.</string>
+    <string name="kitsune_auth_unreadable">Настройки аутентификации недоступны. Перезапустите приложение для повторной проверки.</string>
+</resources>

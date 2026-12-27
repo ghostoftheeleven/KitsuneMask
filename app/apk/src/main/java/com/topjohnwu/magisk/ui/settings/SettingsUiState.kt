@@ -1,6 +1,7 @@
 package com.topjohnwu.magisk.ui.settings
 
 import androidx.compose.runtime.Immutable
+import com.topjohnwu.magisk.core.model.SuAuthMode
 
 sealed interface SettingsDialog {
     data class CustomChannelUrl(val initialUrl: String) : SettingsDialog
@@ -43,7 +44,9 @@ data class SettingsUiState(
     val denyListEnabled: Boolean = false,
 
     // Superuser Section
-    val suAuthEnabled: Boolean = false,
+    val suAuthMode: SuAuthMode = SuAuthMode.DISABLED,
+    val strongBiometricsAvailable: Boolean = false,
+    val savingAuthMode: Boolean = false,
     val selectedMultiuserModeIndex: Int = 0,
     val selectedNamespaceModeIndex: Int = 0,
     val selectedNotificationModeIndex: Int = 0,

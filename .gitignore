@@ -4,6 +4,11 @@ out
 *.jks
 *.apk
 *.log
+__pycache__/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
 
 # Local configs
 /config.prop

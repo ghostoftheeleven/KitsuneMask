@@ -19,8 +19,13 @@ wire {
 android {
     namespace = "com.topjohnwu.magisk.core"
 
+    lint {
+        // Upstream ships incomplete locales. Kitsune's en/ru pairs are checked separately.
+        warning += "MissingTranslation"
+    }
+
     defaultConfig {
-        buildConfigField("String", "APP_PACKAGE_NAME", "\"com.topjohnwu.magisk\"")
+        buildConfigField("String", "APP_PACKAGE_NAME", "\"${Config.applicationId}\"")
         buildConfigField("int", "APP_VERSION_CODE", "${Config.versionCode}")
         buildConfigField("String", "APP_VERSION_NAME", "\"${Config.version}\"")
         consumerProguardFile("proguard-rules.pro")

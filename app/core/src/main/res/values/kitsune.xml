@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kitsune_name" translatable="false">Kitsune Mask</string>
+    <string name="kitsune_notice">Experimental community build based on Magisk. Device installation and recovery have not been verified. Do not flash this build.</string>
+    <string name="kitsune_local">Local build · Manual updates only</string>
+    <string name="kitsune_support">Support the Magisk project</string>
+    <string name="kitsune_credits">Kitsune and Magisk contributors</string>
+</resources>

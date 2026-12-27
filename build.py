@@ -2,6 +2,7 @@
 import argparse
 import functools
 import glob
+import json
 import os
 import re
 import shutil
@@ -301,6 +302,7 @@ def dump_flags_native():
     cert_hex = ", ".join(f"0x{b:02x}" for b in cert)
     rust_flag_txt = f'pub const MAGISK_VERSION: &str = "{config["version"]}";\n'
     rust_flag_txt += f'pub const MAGISK_VER_CODE: i32 = {config["versionCode"]};\n'
+    rust_flag_txt += f'pub const APP_PACKAGE_NAME: &str = "{config["applicationId"]}";\n'
     rust_flag_txt += f"pub const TRUSTED_CERT: &[u8] = &[{cert_hex}];\n"
     write_if_diff(native_gen_path / "flags.rs", rust_flag_txt)
 
@@ -770,7 +772,10 @@ def load_config():
     commit_hash = cmd_out(["git", "rev-parse", "--short=8", "HEAD"])
 
     # Default values
-    config["version"] = commit_hash
+    base_tag = json.loads(Path("kitsune/upstream.json").read_text(encoding="utf-8"))["tag"]
+    if not re.fullmatch(r"v[0-9]+(?:\.[0-9]+)+", base_tag):
+        error("Invalid upstream release tag")
+    config["version"] = f"{base_tag[1:]}-kitsune.{commit_hash}"
     config["versionCode"] = 1000000
     config["outdir"] = "out"
 
@@ -788,6 +793,8 @@ def load_config():
     except ValueError:
         error('Config error: "versionCode" is required to be an integer')
 
+    if not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+", config["applicationId"]):
+        error("Invalid manager application ID")
     config["outdir"] = Path(config["outdir"])
     config["outdir"].mkdir(mode=0o755, parents=True, exist_ok=True)
 

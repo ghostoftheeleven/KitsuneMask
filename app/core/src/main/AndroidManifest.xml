@@ -38,7 +38,7 @@
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:icon="@drawable/ic_launcher"
-        android:label="Magisk"
+        android:label="@string/kitsune_name"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Translucent.NoTitleBar"
@@ -60,10 +60,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- values-v34 disables this service. API 34+ uses user-initiated jobs. -->
         <service
             android:name=".Service"
             android:exported="false"
             android:enabled="@bool/enable_fg_service"
+            tools:ignore="ForegroundServicePermission"
             android:foregroundServiceType="dataSync" />
 
         <service

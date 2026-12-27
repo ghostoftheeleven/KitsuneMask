@@ -1,0 +1,11 @@
+<resources>
+    <string name="kitsune_check_title">Module ZIP check</string>
+    <string name="kitsune_check_hint">Check the folder layout of a local ZIP without root or installation. This check cannot confirm safety or compatibility.</string>
+    <string name="kitsune_check_pick">Choose ZIP</string>
+    <string name="kitsune_check_standard">Found module.prop at the top level. No legacy Kitsune folders detected.</string>
+    <string name="kitsune_check_legacy">This version does not yet support these legacy Kitsune folders — %1$s</string>
+    <string name="kitsune_check_missing">Missing module.prop at the top level. This ZIP does not follow the standard module layout.</string>
+    <string name="kitsune_check_invalid">The ZIP structure is invalid or unsupported. Choose an unencrypted, single-volume ZIP.</string>
+    <string name="kitsune_check_limit">The check supports ZIPs up to 128 MiB with at most 4,096 entries and a central directory up to 2 MiB.</string>
+    <string name="kitsune_check_unreadable">Could not read the file. Choose an accessible local ZIP.</string>
+</resources>
