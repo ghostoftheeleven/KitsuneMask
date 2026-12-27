@@ -23,10 +23,11 @@ jobs:
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
-      - name: Check base, migration and update tooling
+      - name: Check the upstream base and release tools
         run: |
           python3 -B kitsune/upstream.py
           python3 -B -m unittest discover -s kitsune -v
+          python3 -B kitsune/source_archive.py "$RUNNER_TEMP"
       - uses: ./.github/actions/setup
       - name: Install Android SDK packages
         shell: bash
@@ -41,6 +42,8 @@ jobs:
           ./build.py -v app
           export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
           scripts/env.py python3 -B kitsune/verify_apk.py
+      - name: Run Clippy on all four targets
+        run: ./build.py -v clippy -d
       - name: Android checks
         working-directory: app
         run: ../scripts/env.py ./gradlew :apk:testDebugUnitTest :apk:lintDebug :core:lintDebug

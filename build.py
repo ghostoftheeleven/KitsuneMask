@@ -512,10 +512,12 @@ def clippy_cli():
     os.chdir(Path("native", "src"))
     cmds = ["cargo", "clippy", "--no-deps", "--target"]
     for triple in build_abis.values():
-        if args.debug:
-            execv(cmds + [triple])
-        if args.release:
-            execv(cmds + [triple, "--release"])
+        for enabled, options in ((args.debug, []), (args.release, ["--release"])):
+            if enabled:
+                command = cmds + [triple] + options
+                vprint(" ".join(command))
+                if execv(command).returncode:
+                    error(f"Clippy failed for {triple}")
     os.chdir(Path("..", ".."))
 
 
