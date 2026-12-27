@@ -1,0 +1,17 @@
+name: Feature request / Предложение
+description: Describe a workflow or compatibility gap / Описать задачу или проблему совместимости
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do? / Какую задачу нужно решить?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected behavior and acceptance test / Ожидаемое поведение и проверка
+      description: If applicable, link the historical Kitsune source or issue. Можно дать ссылку на код или обсуждение старого Kitsune.
+    validations:
+      required: true

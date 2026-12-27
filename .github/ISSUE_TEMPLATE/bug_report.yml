@@ -1,0 +1,56 @@
+name: Bug report / Ошибка
+description: Report a reproducible Kitsune Mask issue / Описать воспроизводимый сбой
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Russian are welcome. Use [private reporting](https://github.com/ghostoftheeleven/KitsuneMask/security/advisories/new) for security issues.
+        Не прикладывайте образы разделов, базы данных, ключи, серийные номера и полные журналы.
+  - type: input
+    id: version
+    attributes:
+      label: Manager and core versions / Версии менеджера и системной части
+      placeholder: 31.1-kitsune.alpha.1 (3110001) / 31.1-kitsune.alpha.1 (31100)
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Android, API, ABI and image / Версия Android, API, архитектура и образ
+      placeholder: Android 16, API 36, x86_64, Android SDK AOSP
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage / Этап
+      options:
+        - Install / Установка
+        - Upgrade / Обновление
+        - Remove / Удаление
+        - Manager / Менеджер
+        - Superuser / Управление доступом
+        - Modules / Модули
+        - Build / Сборка
+        - Other / Другое
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / Шаги для воспроизведения
+      description: Include previous version and active modules if relevant. Укажите исходную версию и активные модули, если они важны.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results / Что ожидалось и что произошло
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Redacted error excerpt / Обезличенный фрагмент ошибки
+      render: text
