@@ -259,7 +259,14 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     state = uiState.magiskState,
                     version = uiState.magiskInstalledVersion,
-                    onInstallClicked = { showInstallDialog = true }
+                    onInstallClicked = {
+                        if (HomeViewModel.needsAvdUpdate()) {
+                            envFixCode = 2
+                            showEnvFixDialog = true
+                        } else {
+                            showInstallDialog = true
+                        }
+                    }
                 )
 
                 StatusCard()
@@ -906,6 +913,20 @@ private fun EnvFixComposableDialog(
     val needsFullFix = code == 2 ||
         Info.env.versionCode != BuildConfig.APP_VERSION_CODE ||
         Info.env.versionString != BuildConfig.APP_VERSION_NAME
+
+    if (needsFullFix && Info.isEmulator) {
+        MagiskDialog(
+            modifier = modifier,
+            onDismissRequest = onDismiss,
+            title = stringResource(CoreR.string.env_fix_title),
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = onDismiss,
+            scrollable = true,
+        ) {
+            Text(stringResource(CoreR.string.kitsune_avd_mismatch, BuildConfig.APP_VERSION_NAME))
+        }
+        return
+    }
 
     MagiskDialog(
         modifier = modifier,

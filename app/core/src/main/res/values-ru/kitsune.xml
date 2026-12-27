@@ -7,6 +7,7 @@
     <string name="kitsune_avd_restore">Выключите эмулятор Android SDK и запустите его без снимка состояния с исходным ramdisk из SDK. Затем вернитесь сюда, чтобы удалить приложение. При удалении только приложения служба останется активной. Для полного отката восстановите чистую копию виртуального устройства.</string>
     <string name="kitsune_avd_package">Убедитесь, что эмулятор загружен с исходным ramdisk. Удалите Kitsune Mask в настройках Android. Чтобы убрать и данные модулей, и правила доступа, восстановите чистую копию виртуального устройства.</string>
     <string name="kitsune_app_details">Настройки приложения</string>
+    <string name="kitsune_avd_mismatch">Эмулятору нужен совместимый ramdisk. Выключите виртуальное устройство и запустите его без снимка состояния с копией исходного ramdisk SDK, подготовленной для Kitsune %1$s. После обновления одного приложения продолжает работать старая служба.</string>
     <string name="kitsune_support">Поддержать проект Magisk</string>
     <string name="kitsune_credits">Разработчики Kitsune и Magisk</string>
 </resources>

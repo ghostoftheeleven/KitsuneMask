@@ -65,9 +65,16 @@ class HomeViewModel(
     companion object {
         private var checkedEnv = false
 
+        // Two Kitsune builds can share the Magisk API code. An APK update
+        // alone cannot replace the ramdisk passed to the SDK emulator.
+        fun needsAvdUpdate() = Info.isEmulator && Info.env.isActive &&
+            (Info.env.versionCode != BuildConfig.APP_VERSION_CODE ||
+                Info.env.versionString != BuildConfig.APP_VERSION_NAME)
+
         fun computeMagiskState() = when {
             Info.isRooted && Info.env.isUnsupported -> State.OUTDATED
             !Info.env.isActive -> State.INVALID
+            needsAvdUpdate() -> State.OUTDATED
             Info.env.versionCode < BuildConfig.APP_VERSION_CODE -> State.OUTDATED
             else -> State.UP_TO_DATE
         }
@@ -201,6 +208,11 @@ class HomeViewModel(
 
     private suspend fun ensureEnv() {
         if (magiskState == State.INVALID || checkedEnv) return
+        if (needsAvdUpdate()) {
+            _uiState.update { it.copy(envFixCode = 2) }
+            checkedEnv = true
+            return
+        }
         val cmd = "env_check ${Info.env.versionString} ${Info.env.versionCode}"
         val code = Shell.cmd(cmd).await().code
         if (code != 0) {

@@ -8,6 +8,7 @@
     <string name="kitsune_avd_restore">For an Android SDK emulator, shut down the virtual device and cold boot it with the original SDK ramdisk. Return here to uninstall the app. Removing the app alone leaves the service active. To revert all data, restore a clean copy of the virtual device.</string>
     <string name="kitsune_avd_package">Check that you started with the original ramdisk. Uninstall Kitsune Mask in Android app settings. To also remove module data and policies, restore a clean copy of the virtual device.</string>
     <string name="kitsune_app_details">App settings</string>
+    <string name="kitsune_avd_mismatch">The emulator needs a matching ramdisk. Shut down the virtual device and cold boot it with a copy of the original SDK ramdisk prepared for Kitsune %1$s. Updating the app alone leaves the old service running.</string>
     <string name="kitsune_support">Support the Magisk project</string>
     <string name="kitsune_credits">Kitsune and Magisk contributors</string>
 </resources>
