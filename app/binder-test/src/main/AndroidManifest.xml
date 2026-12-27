@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="dev.kitsunemask.phone.permission.BINDER_TEST" />
+    <uses-permission android:name="dev.kitsunemask.manager.permission.BINDER_TEST" />
+    <queries>
+        <package android:name="dev.kitsunemask.phone" />
+        <package android:name="dev.kitsunemask.manager" />
+    </queries>
+    <application android:allowBackup="false" android:label="Kitsune Binder test client" />
+</manifest>

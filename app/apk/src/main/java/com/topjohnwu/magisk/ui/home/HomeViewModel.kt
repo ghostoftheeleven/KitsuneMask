@@ -14,8 +14,6 @@ import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.ktx.await
 import com.topjohnwu.magisk.core.ktx.reboot
 import com.topjohnwu.magisk.core.ktx.toast
-import com.topjohnwu.magisk.core.model.UpdateInfo
-import com.topjohnwu.magisk.core.repository.NetworkService
 import com.topjohnwu.magisk.core.tasks.MagiskInstaller
 import com.topjohnwu.magisk.utils.asFlow
 import com.topjohnwu.superuser.Shell
@@ -29,9 +27,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.topjohnwu.magisk.core.R as CoreR
 
-class HomeViewModel(
-    private val svc: NetworkService
-) : AsyncLoadViewModel() {
+class HomeViewModel : AsyncLoadViewModel() {
+
+    val managerUpdates = ManagerUpdates(viewModelScope)
 
     enum class State {
         LOADING, INVALID, OUTDATED, UP_TO_DATE
@@ -39,21 +37,13 @@ class HomeViewModel(
 
     data class UiState(
         val isNoticeVisible: Boolean = Config.safetyNotice,
-        val appState: State = State.LOADING,
-        val managerRemoteVersion: String = "",
-        val managerProgress: Int = 0,
         val showUninstall: Boolean = false,
-        // The update to show in the app install dialog, as one-shot event
-        val showManagerInstall: UpdateInfo? = null,
         val envFixCode: Int = 0,
         val showLoading: Boolean = false,
         val magiskState: State = computeMagiskState(),
         val magiskInstalledVersion: String = computeMagiskInstalledVersion(),
         val managerInstalledVersion: String = computeManagerInstalledVersion(),
     )
-
-    // Info.update is reset on every connectivity change, so keep the update that the UI shows
-    private var latestUpdate: UpdateInfo? = null
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -102,23 +92,10 @@ class HomeViewModel(
     override suspend fun doLoadWork() {
         _uiState.update {
             it.copy(
-                appState = State.LOADING,
                 magiskState = computeMagiskState(),
                 magiskInstalledVersion = computeMagiskInstalledVersion(),
                 managerInstalledVersion = computeManagerInstalledVersion(),
             )
-        }
-        Info.fetchUpdate(svc)?.apply {
-            latestUpdate = this
-            val isDebug = Config.updateChannel == Config.Value.DEBUG_CHANNEL
-            _uiState.update {
-                it.copy(
-                    appState = if (BuildConfig.APP_VERSION_CODE < versionCode) State.OUTDATED else State.UP_TO_DATE,
-                    managerRemoteVersion = "$version ($versionCode)" + if (isDebug) " (D)" else ""
-                )
-            }
-        } ?: run {
-            _uiState.update { it.copy(appState = State.INVALID, managerRemoteVersion = "") }
         }
         ensureEnv()
     }
@@ -146,19 +123,6 @@ class HomeViewModel(
 
     fun onUninstallConsumed() {
         _uiState.update { it.copy(showUninstall = false) }
-    }
-
-    fun onManagerPressed() {
-        when (_uiState.value.appState) {
-            State.LOADING -> showToast(CoreR.string.loading)
-            State.INVALID -> showToast(CoreR.string.no_connection)
-            else -> latestUpdate?.let { info -> _uiState.update { it.copy(showManagerInstall = info) } }
-                ?: showToast(CoreR.string.no_connection)
-        }
-    }
-
-    fun onManagerInstallConsumed() {
-        _uiState.update { it.copy(showManagerInstall = null) }
     }
 
     fun onEnvFixConsumed() {

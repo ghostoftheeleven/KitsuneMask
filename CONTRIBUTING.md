@@ -1,11 +1,11 @@
 # Вклад в Kitsune Mask
 
-Pull requests in English or Russian are welcome. Target `kitsune`. Describe the affected workflow, the Android version, how you verified the change, and how to roll it back. Use [private reporting](SECURITY.md) for security issues.
+Pull requests in English or Russian are welcome. Target `main`. Describe the affected workflow, the Android version, how you verified the change, and how to roll it back. Use [private reporting](SECURITY.md) for security issues.
 
 ## С чего начать
 
 1. Сверьте задачу с [состоянием переноса](kitsune/STATUS.md) и открытыми [Issues](https://github.com/ghostoftheeleven/KitsuneMask/issues). Для ошибки приложите короткий воспроизводимый сценарий и версии обеих частей. Для совместимости дайте ссылку на исторический код и пример ожидаемого результата.
-2. Создайте ветку от `kitsune`. Репозиторию нужна история с базовым тегом и рекурсивно загруженные подмодули. Порядок [сборки и тестов](kitsune/BUILD.md) совпадает с основными шагами [CI](.github/workflows/kitsune.yml).
+2. Создайте ветку от `main`. Репозиторию нужна история с базовым тегом и рекурсивно загруженные подмодули. Порядок [сборки и тестов](kitsune/BUILD.md) совпадает с основными шагами [CI](.github/workflows/kitsune.yml).
 3. Отделяйте изменения для Kitsune от обновлений исходного Magisk. Один исправляемый сценарий проще проверить и затем перенести на следующую версию. При изменении версии Magisk пройдите [проверку upstream](kitsune/UPSTREAM.md).
 
 ## Что проверять

@@ -34,6 +34,9 @@ android {
 }
 
 dependencies {
+    implementation(project(":bridge"))
+    implementation(libs.shizuku.aidl)
+    implementation(libs.shizuku.shared)
     implementation(project(":core"))
     testImplementation(libs.junit4)
     coreLibraryDesugaring(libs.jdk.libs)

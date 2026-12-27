@@ -13,8 +13,15 @@ compose-m3 = "1.4.0"
 navigation3 = "1.1.7"
 navigationevent = "1.1.2"
 wire = "7.0.3"
+shizuku = "13.1.5"
 
 [libraries]
+shizuku-aidl = { module = "dev.rikka.shizuku:aidl", version.ref = "shizuku" }
+shizuku-shared = { module = "dev.rikka.shizuku:shared", version.ref = "shizuku" }
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+libadb-android = { module = "com.github.MuntashirAkon:libadb-android", version = "3.1.1" }
+conscrypt-android = { module = "org.conscrypt:conscrypt-android", version = "2.10.0" }
+certificate-builder = { module = "org.bouncycastle:bcpkix-jdk15to18", version = "1.81" }
 commons-compress = { module = "org.apache.commons:commons-compress", version = "1.28.0" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 retrofit-moshi = { module = "com.squareup.retrofit2:converter-moshi", version.ref = "retrofit" }

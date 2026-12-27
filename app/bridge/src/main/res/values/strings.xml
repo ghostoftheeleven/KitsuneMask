@@ -1,0 +1,31 @@
+<resources>
+    <string name="km_title">ADB diagnostics</string>
+    <string name="km_description">Read boot and partition information without root. No commands from other apps are accepted.</string>
+    <string name="km_open">Check device</string>
+    <string name="km_wifi">Wi-Fi</string>
+    <string name="km_pc">Computer</string>
+    <string name="km_pair_help">On Android 11 or later, open Wireless debugging in split screen and choose Pair device with pairing code. Enter only the port after the colon and the code. Skip this step if already paired.</string>
+    <string name="km_pair_port">Pairing port</string>
+    <string name="km_code">Six-digit code</string>
+    <string name="km_pair">Pair this device</string>
+    <string name="km_connect_help">Use the connection port on the main Wireless debugging screen. It may change after a restart. The connection closes after one check. To revoke trust, forget Kitsune Mask in Android settings.</string>
+    <string name="km_connect_port">Connection port</string>
+    <string name="km_read">Read system status</string>
+    <string name="km_pc_help">Allow one report for 60 seconds. Keep this screen open. On the authorized computer, run phone_check.py with -s SERIAL --send-to %1$s over USB or paired Wi-Fi.</string>
+    <string name="km_stop">Cancel waiting</string>
+    <string name="km_accept">Accept one report</string>
+    <string name="km_received">Report received. Session closed.</string>
+    <string name="km_paired">Paired. Enter the connection port below.</string>
+    <string name="km_timeout">Time expired. Start a new check.</string>
+    <string name="km_pair_failed">Pairing failed. Check the pairing port and request a new code in Android settings.</string>
+    <string name="km_read_failed">Could not read the report. Check wireless debugging, the connection port and pairing. Only Android shell is supported.</string>
+    <string name="km_unsupported">Wireless pairing is unavailable. Use the computer option.</string>
+    <string name="km_close">Close and clear</string>
+    <string name="km_yes">Yes</string>
+    <string name="km_no">No</string>
+    <string name="km_unknown">Unknown</string>
+    <string name="km_locked">Bootloader locked</string>
+    <string name="km_slot">Active slot</string>
+    <string name="km_dynamic">Dynamic partitions</string>
+    <string name="km_limits">Reported values do not prove that the system can be modified or safely flashed.</string>
+</resources>

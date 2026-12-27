@@ -46,7 +46,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.ui.component.AppIcon
 import com.topjohnwu.magisk.ui.component.ConfirmResult
 import com.topjohnwu.magisk.ui.component.SettingsSwitch
@@ -75,9 +74,10 @@ fun SuperuserDetailScreen(
         .also { if (it.isNotEmpty()) lastItems.value = it }
         .ifEmpty { lastItems.value }
     val item = items.firstOrNull()
+    val shared = items.size > 1 || items.any { it.isSharedUid }
+    val packages = items.joinToString("\n") { it.packageName }
 
-    // If the policy disappears while this screen is still shown (e.g. the app was uninstalled),
-    // leave instead of showing stale content. After a revoke, we have already navigated away.
+    // A verified revocation, uninstallation or expiry removes the current policy.
     val navigator = LocalNavigator.current
     val isGone = !uiState.loading && currentItems.isEmpty()
     LaunchedEffect(isGone) {
@@ -87,9 +87,11 @@ fun SuperuserDetailScreen(
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val requireAuth = rememberBiometricAuth()
+    val toggle = rememberPolicyToggle(viewModel, requireAuth, PolicyToggle.RESTRICTION)
     val revokeDialog = rememberConfirmDialog()
-    val revokeTitle = stringResource(CoreR.string.su_revoke_title)
-    val revokeMsg = item?.let { stringResource(CoreR.string.su_revoke_msg, it.appName) } ?: ""
+    val revokeTitle = stringResource(CoreR.string.kitsune_revoke_uid, uid)
+    val revokeMsg = stringResource(CoreR.string.kitsune_revoke_scope) + "\n\n" + packages
+    val revokeLabel = stringResource(CoreR.string.superuser_toggle_revoke)
 
     LaunchedEffect(Unit) {
         viewModel.refreshSuRestrict()
@@ -161,18 +163,18 @@ fun SuperuserDetailScreen(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = item.title,
+                                text = if (shared) "UID $uid" else item.title,
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
-                            if (item.isSharedUid) {
+                            if (shared) {
                                 Spacer(Modifier.width(8.dp))
                                 SharedUidBadge()
                             }
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = item.packageName,
+                            text = packages,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -180,7 +182,7 @@ fun SuperuserDetailScreen(
                             Text(grantExpiry(item.until), color = MaterialTheme.colorScheme.primary)
                         }
                         Text(
-                            text = "UID: ${item.uid}",
+                            text = if (shared) stringResource(CoreR.string.kitsune_policy_shared) else "UID $uid",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -193,15 +195,11 @@ fun SuperuserDetailScreen(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
-                if (uiState.suRestrict || item.isRestricted) {
+                if (item.isEnabled && (uiState.suRestrict || item.isRestricted)) {
                     SettingsSwitch(
                         title = stringResource(CoreR.string.settings_su_restrict_title),
                         checked = item.isRestricted,
-                        onCheckedChange = {
-                            requireAuth {
-                                viewModel.toggleRestrict(item)
-                            }
-                        }
+                        onCheckedChange = { toggle(item) }
                     )
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 }
@@ -220,17 +218,14 @@ fun SuperuserDetailScreen(
 
             RevokeButton(
                 onClick = {
-                    if (Config.suAuth) {
-                        requireAuth { viewModel.performDelete(item, onBack) }
-                    } else {
-                        scope.launch {
-                            val result = revokeDialog.awaitConfirm(
-                                title = revokeTitle,
-                                content = revokeMsg,
-                            )
-                            if (result == ConfirmResult.Confirmed) {
-                                viewModel.performDelete(item, onBack)
-                            }
+                    scope.launch {
+                        val result = revokeDialog.awaitConfirm(
+                            title = revokeTitle,
+                            content = revokeMsg,
+                            confirm = revokeLabel
+                        )
+                        if (result == ConfirmResult.Confirmed) {
+                            requireAuth { viewModel.performDelete(item) }
                         }
                     }
                 }

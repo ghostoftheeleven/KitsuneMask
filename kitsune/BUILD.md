@@ -5,7 +5,7 @@
 ## Локальная сборка
 
 ```sh
-git clone --branch kitsune --recurse-submodules https://github.com/ghostoftheeleven/KitsuneMask.git
+git clone --branch main --recurse-submodules https://github.com/ghostoftheeleven/KitsuneMask.git
 cd KitsuneMask
 python3 -B kitsune/upstream.py
 python3 -B -m unittest discover -s kitsune -v
@@ -14,7 +14,7 @@ python3 -B -m unittest discover -s kitsune -v
 ./build.py app
 export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
 scripts/env.py python3 -B kitsune/verify_apk.py
-(cd app && ../scripts/env.py ./gradlew :apk:testDebugUnitTest :apk:lintDebug :core:lintDebug)
+(cd app && ../scripts/env.py ./gradlew :apk:testDebugUnitTest :apk:lintDebug :core:lintDebug :bridge:testDebugUnitTest :bridge:lintDebug)
 ```
 
 Результат — `out/app-debug.apk`. Сборка для разработки использует отладочный сертификат, поэтому для её тестирования нужен отдельный AVD. После смены ветки синхронизируйте подмодули через `git submodule sync --recursive` и `git submodule update --init --recursive`.
@@ -23,7 +23,7 @@ scripts/env.py python3 -B kitsune/verify_apk.py
 
 ## Выпуск
 
-Ключи и конфигурацию подписи храните вне репозитория и резервируйте в защищённом хранилище. Конфигурация следует [образцу](../config.prop.sample). Явно задайте `version`, чтобы системная часть, менеджер и метаданные ZIP имели одно имя версии, например `31.1-kitsune.alpha.1`. Измените ревизию по [правилам версий](UPSTREAM.md). Оставьте все ABI. При сборке укажите один и тот же приватный конфигурационный файл для обеих команд.
+Ключи и конфигурацию подписи храните вне репозитория и резервируйте в защищённом хранилище. Конфигурация следует [образцу](../config.prop.sample). Явно задайте `version`, чтобы системная часть, менеджер и метаданные ZIP имели одно имя версии, например `31.1-kitsune.alpha.2`. Измените ревизию по [правилам версий](UPSTREAM.md). Оставьте все ABI. При сборке укажите один и тот же приватный конфигурационный файл для обеих команд.
 
 ```sh
 ./build.py -r -c "$KIT_CONFIG" native
@@ -35,13 +35,25 @@ scripts/env.py python3 -B kitsune/verify_apk.py out/app-release.apk --expected-c
 
 Проверка APK сверяет Android-пакет, название и коды версий, подпись, ZIP-метаданные, ELF-заголовки семи библиотек на каждом ABI и встроенный сертификат релизного ядра. Перед созданием тега проверьте именно публикуемые байты на AVD, обновите [release.json](release.json) и [отчёт](QA.md), повторите проверку с `--published`. Выпуск должен содержать проверенный APK и `SHA256SUMS`. Автоматическая сборка GitHub Actions проверяет debug-вариант без ключа выпуска.
 
+### Совместимость с проверкой обновлений
+
+Для Alpha 2 используйте тег `v31.1-kitsune.alpha.2`, файл `Kitsune-Mask-31.1-alpha.2.apk` и Android `versionCode` **3110002**. В теге должны быть зафиксированы следующие свойства [app/gradle.properties](../app/gradle.properties).
+
+```properties
+magisk.applicationId=dev.kitsunemask.manager
+magisk.versionCode=31100
+magisk.kitsuneRevision=2
+```
+
+[Менеджер](UPDATES.md) читает эти данные из тега выпуска. Разместите в GitHub Releases один APK с ожидаемым именем и размером не более 128 МиБ. Сверьте его размер и поле `digest` в ответе API GitHub с размером и SHA-256 проверенного файла. Отсутствие SHA-256 блокирует установку из приложения. Передача APK установщику Android требует совпадения сертификата с установленной версией и [отпечатком проекта](../app/core/src/main/java/com/topjohnwu/magisk/core/update/ManagerRelease.kt).
+
 ## Архив исходников
 
 Вложенный в выпуск архив включает подмодули. Для его повторной сборки из рекурсивного клона выполните следующие команды.
 
 ```sh
 OUT="$(mktemp -d)"
-python3 -B kitsune/source_archive.py --ref v31.1-kitsune.alpha.1 "$OUT"
+python3 -B kitsune/source_archive.py --ref v31.1-kitsune.alpha.2 "$OUT"
 ```
 
 Для подготовки нового выпуска укажите коммит, проверенный в CI. По умолчанию используется `HEAD`. Утилита читает содержимое и права файлов из объектов Git, включая закреплённые в дереве версии подмодулей. Она не включает незакоммиченные файлы, не переключает ветки, не скачивает зависимости и не заменяет существующий архив. Сравнивайте SHA-256 в одинаковом окружении Python и zlib. В другом окружении сжатие может дать другие байты.

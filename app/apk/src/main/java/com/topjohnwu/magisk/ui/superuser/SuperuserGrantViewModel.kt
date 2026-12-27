@@ -1,6 +1,7 @@
 package com.topjohnwu.magisk.ui.superuser
 
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES
 import android.os.Process
 import androidx.compose.runtime.Immutable
@@ -12,6 +13,7 @@ import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.data.magiskdb.PolicyDao
 import com.topjohnwu.magisk.core.ktx.concurrentMap
 import com.topjohnwu.magisk.core.ktx.getLabel
+import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.model.su.GrantDuration
 import com.topjohnwu.magisk.core.model.su.SuPolicy
 import com.topjohnwu.magisk.core.R as CoreR
@@ -35,6 +37,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.Locale
+
+internal fun PackageManager.soleOwner(uid: Int, name: String): Boolean = try {
+    GrantConfirmation.isSolePackage(name, getPackagesForUid(uid))
+} catch (e: RuntimeException) {
+    Timber.w(e)
+    false
+}
 
 @Immutable
 data class SuGrantAppInfo(
@@ -176,12 +185,13 @@ class SuperuserGrantViewModel(
                 writeLock.withLock {
                     val deadline = withContext(Dispatchers.IO) {
                         if (duration != null) {
+                            val policy = policyDB.fetch(uid) ?: SuPolicy(uid)
                             val pm = AppContext.packageManager
                             val pkg = pm.getPackageInfo(app.info.packageName, 0)
                             check(pkg.applicationInfo?.uid == uid && pkg.firstInstallTime == app.info.firstInstallTime)
                             check(pkg.lastUpdateTime == app.info.lastUpdateTime)
+                            if (!pm.soleOwner(uid, app.info.packageName)) return@withContext null
                             val now = System.currentTimeMillis() / 1000L
-                            val policy = policyDB.fetch(uid) ?: SuPolicy(uid)
                             policy.policy = if (Config.suRestrict) SuPolicy.RESTRICT else SuPolicy.ALLOW
                             policy.until = duration.deadline(now)
                             policyDB.update(policy)
@@ -193,6 +203,10 @@ class SuperuserGrantViewModel(
                             check(policyDB.fetch(uid) == null)
                             0L
                         }
+                    }
+                    if (deadline == null) {
+                        showToast(CoreR.string.kitsune_grant_uid_blocked)
+                        return@withLock
                     }
                     _allApps.update { apps ->
                         apps.map {

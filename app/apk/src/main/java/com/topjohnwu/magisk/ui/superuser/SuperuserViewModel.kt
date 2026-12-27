@@ -3,6 +3,7 @@ package com.topjohnwu.magisk.ui.superuser
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES
 import android.os.Process
+import android.os.SystemClock
 import androidx.annotation.MainThread
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.data.magiskdb.PolicyDao
 import com.topjohnwu.magisk.core.ktx.getLabel
+import com.topjohnwu.magisk.core.model.su.GrantDuration
 import com.topjohnwu.magisk.core.model.su.SuPolicy
 import com.topjohnwu.magisk.core.su.SuEvents
 import kotlinx.coroutines.CancellationException
@@ -43,8 +45,29 @@ data class PolicyItem(
     val until: Long = 0L,
 ) {
     val title: String get() = appName
-    val isEnabled: Boolean get() = policyValue >= SuPolicy.ALLOW
+    val isEnabled: Boolean get() = policyValue == SuPolicy.ALLOW || policyValue == SuPolicy.RESTRICT
+    val isKnown: Boolean get() = isEnabled || policyValue == SuPolicy.DENY || policyValue == SuPolicy.QUERY
     val isRestricted: Boolean get() = policyValue == SuPolicy.RESTRICT
+
+    fun matchesRule(other: PolicyItem) = uid == other.uid && packageName == other.packageName &&
+        policyValue == other.policyValue && until == other.until
+}
+
+internal enum class PolicyToggle {
+    ACCESS, RESTRICTION;
+
+    fun target(item: PolicyItem): Int? = when (this) {
+        ACCESS -> when {
+            !item.isKnown -> null
+            item.isEnabled -> SuPolicy.DENY
+            else -> SuPolicy.ALLOW
+        }
+        RESTRICTION -> when {
+            !item.isEnabled -> null
+            item.isRestricted -> SuPolicy.ALLOW
+            else -> SuPolicy.RESTRICT
+        }
+    }
 }
 
 class SuperuserViewModel(
@@ -128,8 +151,8 @@ class SuperuserViewModel(
             // never races with them. Keep edits queued behind this reload so they don't revert.
             _uiState.update { state ->
                 val merged = loaded.map { item ->
-                    pendingWrites[item.uid]?.let {
-                        item.copy(policyValue = it.policy, notification = it.notification, logging = it.logging, until = it.until)
+                    pendingWrites[item.uid]?.takeIf { it.until == item.until }?.let {
+                        item.copy(notification = it.notification, logging = it.logging)
                     } ?: item
                 }
                 state.copy(loading = false, policies = merged, suRestrict = Config.suRestrict)
@@ -149,16 +172,25 @@ class SuperuserViewModel(
         _uiState.update { it.copy(suRestrict = Config.suRestrict) }
     }
 
-    fun performDelete(item: PolicyItem, onDeleted: () -> Unit = {}) {
+    fun performDelete(item: PolicyItem) {
         viewModelScope.launch {
-            writeLock.withLock {
-                db.delete(item.uid)
-                pendingWrites.remove(item.uid)
-                _uiState.update { state ->
-                    state.copy(policies = state.policies.filter { it.uid != item.uid })
+            try {
+                writeLock.withLock {
+                    if (_uiState.value.policies.none { it.uid == item.uid && it.until == item.until }) {
+                        return@withLock
+                    }
+                    db.deleteVerified(item.uid, item.until)
+                    pendingWrites.remove(item.uid)
+                    _uiState.update { state ->
+                        state.copy(policies = state.policies.filter { it.uid != item.uid })
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast(R.string.kitsune_policy_write_failed)
+                reload()
             }
-            onDeleted()
         }
     }
 
@@ -190,8 +222,13 @@ class SuperuserViewModel(
         viewModelScope.launch {
             try {
                 writeLock.withLock {
-                    // Skip if the policy was deleted while this write was queued
-                    if (_uiState.value.policies.any { it.uid == uid }) db.editExisting(policy)
+                    // Coalesce only preferences. A confirmed switch may have completed
+                    // while this edit was queued, or the rule may have been replaced.
+                    val current = _uiState.value.policies.firstOrNull {
+                        it.uid == uid && it.until == policy.until
+                    } ?: return@withLock
+                    policy.policy = current.policyValue
+                    db.editExisting(policy)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -217,15 +254,41 @@ class SuperuserViewModel(
         showToast(AppContext.getString(res, item.appName))
     }
 
-    fun togglePolicy(item: PolicyItem) {
-        updateItem(item.uid) {
-            it.copy(policyValue = if (it.isEnabled) SuPolicy.DENY else SuPolicy.ALLOW)
-        }
-    }
-
-    fun toggleRestrict(item: PolicyItem) {
-        updateItem(item.uid) {
-            it.copy(policyValue = if (it.isRestricted) SuPolicy.ALLOW else SuPolicy.RESTRICT)
+    /** A delayed biometric result must never invert the meaning of the switch. */
+    internal fun changePolicy(item: PolicyItem, toggle: PolicyToggle, confirmedUntil: Long?) {
+        val target = toggle.target(item) ?: return
+        viewModelScope.launch {
+            try {
+                writeLock.withLock {
+                    if (_uiState.value.policies.none(item::matchesRule)) return@withLock
+                    if (!GrantDuration.isActive(item.until, System.currentTimeMillis() / 1000L)) return@withLock
+                    if (target == SuPolicy.ALLOW) {
+                        if (confirmedUntil == null) return@withLock
+                        val exclusive = withContext(Dispatchers.IO) {
+                            AppContext.packageManager.soleOwner(PolicyDao.denormalizeUid(item.uid), item.packageName)
+                        }
+                        if (!exclusive) {
+                            showToast(R.string.kitsune_grant_uid_blocked)
+                            return@withLock
+                        }
+                        if (SystemClock.elapsedRealtime() >= confirmedUntil) return@withLock
+                    }
+                    val policy = SuPolicy(item.uid, target, item.logging, item.notification, item.until)
+                    db.editExisting(policy, item.policyValue)
+                    val stored = db.fetch(item.uid)
+                    check(stored?.policy == target && stored.until == item.until)
+                    _uiState.update { state ->
+                        state.copy(policies = state.policies.map {
+                            if (it.uid == item.uid) it.copy(policyValue = target) else it
+                        })
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast(R.string.kitsune_policy_write_failed)
+                SuEvents.notifyPolicyChanged()
+            }
         }
     }
 }

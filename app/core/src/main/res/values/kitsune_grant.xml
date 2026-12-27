@@ -1,8 +1,20 @@
 <resources>
+    <string name="kitsune_remove_restrictions">Remove root restrictions for this app?</string>
     <string name="kitsune_grant_title">Allow superuser access?</string>
     <string name="kitsune_grant_scope">The time limit applies to new requests. A running process keeps its current permissions.</string>
     <string name="kitsune_shared_grant">All apps sharing this UID will have the same access.</string>
+    <string name="kitsune_grant_uid_blocked">Access blocked. Kitsune cannot verify that this app is the only one using this UID.</string>
+    <string name="kitsune_one_minute">1 minute</string>
     <string name="kitsune_minutes">%1$d minutes</string>
+    <string name="kitsune_policy_all">All · %1$d</string>
+    <string name="kitsune_policy_allowed">Allowed · %1$d</string>
+    <string name="kitsune_policy_temporary">Temporary · %1$d</string>
+    <string name="kitsune_policy_counts">Counts are by UID. Tap an app to review or revoke its access.</string>
+    <string name="kitsune_policy_no_allowed">No UIDs have active access.</string>
+    <string name="kitsune_policy_no_temporary">No UIDs have temporary access.</string>
+    <string name="kitsune_policy_shared">Changes affect all apps with this UID.</string>
+    <string name="kitsune_revoke_uid">Revoke access for UID %1$d?</string>
+    <string name="kitsune_revoke_scope">This removes the rule for all apps with this UID. Revocation applies to new requests. Running processes keep their current permissions.</string>
     <string name="kitsune_forever">Until revoked</string>
     <string name="kitsune_grant_confirm">Allow</string>
     <string name="kitsune_confirm_timeout">Time to confirm access</string>

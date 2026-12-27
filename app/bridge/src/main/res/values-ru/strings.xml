@@ -1,0 +1,31 @@
+<resources>
+    <string name="km_title">Диагностика ADB</string>
+    <string name="km_description">Проверка загрузки и разделов без root. Приложение не принимает команды от других программ.</string>
+    <string name="km_open">Проверить устройство</string>
+    <string name="km_wifi">Wi-Fi</string>
+    <string name="km_pc">Компьютер</string>
+    <string name="km_pair_help">Откройте «Беспроводную отладку» в режиме разделённого экрана и выберите сопряжение по коду. Укажите только порт после двоеточия и код. Если устройство уже сопряжено, переходите к подключению.</string>
+    <string name="km_pair_port">Порт сопряжения</string>
+    <string name="km_code">Код из шести цифр</string>
+    <string name="km_pair">Выполнить сопряжение</string>
+    <string name="km_connect_help">Введите порт с главного экрана беспроводной отладки. После перезагрузки он может смениться. Соединение закроется после проверки. Для отзыва доверия удалите Kitsune Mask из сопряжённых устройств в настройках Android.</string>
+    <string name="km_connect_port">Порт подключения</string>
+    <string name="km_read">Получить сведения</string>
+    <string name="km_pc_help">Разрешите один отчёт на 60 секунд и оставьте экран открытым. На авторизованном компьютере запустите phone_check.py с параметрами -s SERIAL --send-to %1$s по USB или сопряжённому Wi-Fi.</string>
+    <string name="km_stop">Отменить ожидание</string>
+    <string name="km_accept">Принять один отчёт</string>
+    <string name="km_received">Отчёт получен. Соединение закрыто.</string>
+    <string name="km_paired">Сопряжение выполнено. Введите порт подключения ниже.</string>
+    <string name="km_timeout">Время вышло. Начните новую проверку.</string>
+    <string name="km_pair_failed">Ошибка сопряжения. Проверьте порт и запросите новый код в настройках Android.</string>
+    <string name="km_read_failed">Не удалось прочитать отчёт. Проверьте отладку, порт подключения и сопряжение. Поддерживается только штатный пользователь shell.</string>
+    <string name="km_unsupported">Беспроводное сопряжение недоступно. Используйте компьютер.</string>
+    <string name="km_close">Закрыть и очистить</string>
+    <string name="km_yes">Да</string>
+    <string name="km_no">Нет</string>
+    <string name="km_unknown">Нет данных</string>
+    <string name="km_locked">Загрузчик заблокирован</string>
+    <string name="km_slot">Активный слот</string>
+    <string name="km_dynamic">Динамические разделы</string>
+    <string name="km_limits">Сведения о разделах не подтверждают возможность записи или безопасной прошивки.</string>
+</resources>

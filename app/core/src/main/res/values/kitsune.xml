@@ -2,7 +2,6 @@
 <resources>
     <string name="kitsune_name" translatable="false">Kitsune Mask</string>
     <string name="kitsune_notice">Community alpha for Android emulators. Installation and recovery on phones are untested. Do not flash this build.</string>
-    <string name="kitsune_local">Manual updates only</string>
     <string name="kitsune_releases">Releases on GitHub</string>
     <string name="kitsune_avd_remove">Remove Kitsune from the emulator</string>
     <string name="kitsune_avd_restore">For an Android SDK emulator, shut down the virtual device and cold boot it with the original SDK ramdisk. Return here to uninstall the app. Removing the app alone leaves the service active. To revert all data, restore a clean copy of the virtual device.</string>

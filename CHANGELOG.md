@@ -2,6 +2,16 @@
 
 История этого продолжения начинается с [Magisk v31.1](https://github.com/topjohnwu/Magisk/releases/tag/v31.1). Изменения Magisk до этой точки описаны в [истории upstream](docs/changes.md).
 
+## [31.1-kitsune.alpha.2](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.2)
+
+Переход с Alpha 1 выполняется вручную. [Проверьте](README.MD#проверка-apk) и установите `Kitsune-Mask-31.1-alpha.2.apk` поверх предыдущего менеджера. Код менеджера вырос до `3110002`. Код Magisk и API модулей остался `31100`. Для обновления службы на эмуляторе отдельно подготовьте [ramdisk той же версии](kitsune/AVD.md).
+
+- **[Обновление менеджера](kitsune/UPDATES.md).** Кнопка «Проверить обновления» на главном экране учитывает предварительные выпуски этого репозитория. Можно включить проверку при запуске. Пользователь выбирает загрузку и подтверждает установку в Android. Перед установкой проверяются размер и SHA-256 файла, пакет, версия и сертификат.
+- **Superuser.** Добавлены интервалы 1 и 5 минут, фильтры и сортировка по сроку действия. Выдача и повторное включение доступа требуют подтверждения и проверки единственного владельца UID.
+- **[Доступ приложений](kitsune/PACKAGES.md).** Доступны пятиминутные подключения через ADB с компьютера или работающий Magisk. Подтверждение относится к одному приложению и режиму. Без отдельной установки Shizuku Canta 4.1.0 поддерживает удаление пользовательских приложений, Install with Options 0.9.2 — установку и обновление обычных APK с опцией Replace Existing. Другие клиенты, удаление системных приложений и дополнительные флаги установки не поддерживаются.
+
+[Результаты тестов](kitsune/QA.md) · [Ограничения](kitsune/STATUS.md) · [Изменения после Alpha 1](https://github.com/ghostoftheeleven/KitsuneMask/compare/v31.1-kitsune.alpha.1...v31.1-kitsune.alpha.2)
+
 ## [31.1-kitsune.alpha.1](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.1)
 
 Первый публичный предварительный выпуск для Android SDK Emulator. Менеджер `dev.kitsunemask.manager` имеет код `3110001`. Для модулей и системных компонентов сохранён код `31100`.
@@ -24,4 +34,4 @@
 
 Для теста обновления подготовлена локальная Alpha 0 с тем же сертификатом. Миграция чужих установок Magisk и исторического Kitsune 27001 не заявлена. На физическом устройстве эта версия не проверена. Полный список различий с историческим форком приведён в [таблице возможностей](kitsune/STATUS.md).
 
-[Результаты тестов](kitsune/QA.md) · [Инструкция для AVD](kitsune/AVD.md) · [Все изменения после v31.1](https://github.com/ghostoftheeleven/KitsuneMask/compare/v31.1...v31.1-kitsune.alpha.1)
+[Результаты тестов Alpha 1](https://github.com/ghostoftheeleven/KitsuneMask/blob/v31.1-kitsune.alpha.1/kitsune/QA.md) · [Инструкция для AVD](https://github.com/ghostoftheeleven/KitsuneMask/blob/v31.1-kitsune.alpha.1/kitsune/AVD.md) · [Все изменения после v31.1](https://github.com/ghostoftheeleven/KitsuneMask/compare/v31.1...v31.1-kitsune.alpha.1)

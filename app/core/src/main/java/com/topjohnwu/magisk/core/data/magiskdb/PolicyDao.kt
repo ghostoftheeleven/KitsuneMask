@@ -22,6 +22,15 @@ class PolicyDao : MagiskDB() {
         exec(query)
     }
 
+    /** A confirmation for a timed rule must not remove a replacement with a new deadline. */
+    suspend fun deleteVerified(uid: Int, expectedUntil: Long) = updates.delete(uid) {
+        val target = "${Table.POLICY} WHERE uid=${normalizeUid(uid)}"
+        exec("DELETE FROM $target AND until=$expectedUntil")
+        // A failed command may return no output. Require exactly one count before reporting success.
+        val counts = exec("SELECT count(*) AS remaining FROM $target") { it["remaining"] }
+        check(counts.singleOrNull() == "0")
+    }
+
     suspend fun fetch(uid: Int): SuPolicy? {
         val query = "$SELECT_QUERY FROM ${Table.POLICY} WHERE uid=${normalizeUid(uid)} LIMIT 1"
         return exec(query, ::toPolicy).firstOrNull()
@@ -39,11 +48,15 @@ class PolicyDao : MagiskDB() {
     }
 
     // Queued edits must not recreate grants revoked by an update check.
-    suspend fun editExisting(policy: SuPolicy) = updates.write(policy) {
+    suspend fun editExisting(policy: SuPolicy, expectedPolicy: Int = policy.policy) = updates.write(policy) {
         val logging = if (policy.logging) 1 else 0
         val notify = if (policy.notification) 1 else 0
-        exec("UPDATE ${Table.POLICY} SET policy=${policy.policy},logging=$logging,notification=$notify " +
-            "WHERE uid=${normalizeUid(policy.uid)} AND until=${policy.until}")
+        // A logging/notification edit cannot restore an old grant. A switch cannot change
+        // the options of a rule that was edited during confirmation.
+        val fields = if (policy.policy == expectedPolicy) "logging=$logging,notification=$notify"
+        else "policy=${policy.policy}"
+        exec("UPDATE ${Table.POLICY} SET $fields " +
+            "WHERE uid=${normalizeUid(policy.uid)} AND until=${policy.until} AND policy=$expectedPolicy")
     }
 
     suspend fun fetchAll(): List<SuPolicy> {

@@ -40,6 +40,7 @@ object Config : PreferenceConfig, DBConfig {
         const val DARK_THEME = "dark_theme_extended"
         const val COLOR_MODE = "color_mode"
         const val DOWNLOAD_DIR = "download_dir"
+        const val MANAGER_UPDATES = "kitsune_manager_updates"
         const val SAFETY = "safety_notice"
         const val THEME_ORDINAL = "theme_ordinal"
         const val DOH = "doh"
@@ -87,6 +88,7 @@ object Config : PreferenceConfig, DBConfig {
 
     var bootloop by dbSettings(Key.BOOTLOOP, 0)
 
+    var managerUpdates by preference(Key.MANAGER_UPDATES, false)
     var safetyNotice by preference(Key.SAFETY, true)
     var darkTheme by preference(Key.DARK_THEME, -1)
     var themeOrdinal by preference(Key.THEME_ORDINAL, 0)

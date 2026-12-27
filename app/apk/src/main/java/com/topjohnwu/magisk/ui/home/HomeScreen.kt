@@ -46,7 +46,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -85,22 +84,16 @@ import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.ui.MagiskAccentColor
 import com.topjohnwu.magisk.core.Info
-import com.topjohnwu.magisk.core.download.DownloadEngine
-import com.topjohnwu.magisk.core.download.Subject
 import com.topjohnwu.magisk.core.ktx.reboot
-import com.topjohnwu.magisk.core.model.UpdateInfo
-import com.topjohnwu.magisk.ui.MainActivity
 import com.topjohnwu.magisk.ui.component.AdaptiveColumns
 import com.topjohnwu.magisk.ui.component.LoadingDialog
 import com.topjohnwu.magisk.ui.component.MagiskDialog
-import com.topjohnwu.magisk.ui.component.MarkdownTextAsync
 import com.topjohnwu.magisk.ui.component.onlyHorizontal
 import com.topjohnwu.magisk.ui.component.verticalScrollbar
 import com.topjohnwu.magisk.ui.install.InstallDialog
 import com.topjohnwu.magisk.ui.install.InstallViewModel
 import com.topjohnwu.magisk.ui.navigation.LocalNavigator
 import com.topjohnwu.magisk.ui.navigation.Route
-import java.io.File
 import com.topjohnwu.magisk.core.R as CoreR
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,14 +104,10 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val navigator = LocalNavigator.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     var showUninstallDialog by rememberSaveable { mutableStateOf(false) }
-    // Keep the update itself, so a restored dialog doesn't depend on Info.update, which is reset
-    // on connectivity changes and after process death
-    var managerUpdate by rememberSaveable { mutableStateOf<UpdateInfo?>(null) }
     var showEnvFixDialog by rememberSaveable { mutableStateOf(false) }
     var showInstallDialog by rememberSaveable { mutableStateOf(false) }
     var showAvdGuide by rememberSaveable { mutableStateOf(false) }
@@ -128,12 +117,6 @@ fun HomeScreen(
         if (uiState.showUninstall) {
             showUninstallDialog = true
             viewModel.onUninstallConsumed()
-        }
-    }
-    LaunchedEffect(uiState.showManagerInstall) {
-        uiState.showManagerInstall?.let {
-            managerUpdate = it
-            viewModel.onManagerInstallConsumed()
         }
     }
     LaunchedEffect(uiState.envFixCode) {
@@ -204,20 +187,6 @@ fun HomeScreen(
         )
     }
 
-    managerUpdate?.let { update ->
-        ManagerInstallComposableDialog(
-            update = update,
-            cacheDir = context.cacheDir,
-            onDismiss = { managerUpdate = null },
-            onInstall = {
-                managerUpdate = null
-                (context as? MainActivity)?.let {
-                    DownloadEngine.startWithActivity(it, Subject.App(update))
-                }
-            }
-        )
-    }
-
     if (showEnvFixDialog) {
         EnvFixComposableDialog(
             code = envFixCode,
@@ -282,6 +251,7 @@ fun HomeScreen(
                 ),
             spacing = 12.dp,
             first = {
+                dev.kitsunemask.bridge.compat.ClientRequests()
                 if (uiState.isNoticeVisible) {
                     NoticeCard(onHide = viewModel::hideNotice)
                 }
@@ -299,15 +269,14 @@ fun HomeScreen(
 
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
-                    state = uiState.appState,
                     version = uiState.managerInstalledVersion,
-                    remoteVersion = uiState.managerRemoteVersion,
-                    progress = uiState.managerProgress,
-                    onManagerPressed = viewModel::onManagerPressed,
-                    onReleasesPressed = { viewModel.onLinkPressed(KitsuneRelease.releases) },
+                    updates = viewModel.managerUpdates,
+                    openPage = viewModel::onLinkPressed,
                 )
             },
             second = {
+                PackageAccessCard()
+                dev.kitsunemask.bridge.DebugAccessCard()
                 KitsuneModuleCheck()
 
                 Text(
@@ -582,20 +551,11 @@ private fun CoreCard(
 
 @Composable
 private fun AppCard(
-    state: HomeViewModel.State,
     version: String,
-    remoteVersion: String,
-    progress: Int,
-    onManagerPressed: () -> Unit,
-    onReleasesPressed: () -> Unit,
+    updates: ManagerUpdates,
+    openPage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val actionLabel = when (state) {
-        HomeViewModel.State.OUTDATED -> stringResource(CoreR.string.update)
-        HomeViewModel.State.UP_TO_DATE -> stringResource(CoreR.string.reinstall)
-        else -> null
-    }
-
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
@@ -606,60 +566,22 @@ private fun AppCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(CoreR.drawable.ic_magisk),
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp).background(MagiskAccentColor, CircleShape)
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Text(
-                        text = stringResource(CoreR.string.kitsune_name),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
-
-                if (actionLabel != null) {
-                    InstallButton(
-                        label = actionLabel,
-                        onClick = onManagerPressed,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            if (!KitsuneRelease.hasFeed) {
-                Text(
-                    text = stringResource(CoreR.string.kitsune_local),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(CoreR.drawable.ic_magisk),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp).background(MagiskAccentColor, CircleShape)
                 )
-            } else if (state != HomeViewModel.State.LOADING) {
-                AppDetailRow(label = stringResource(CoreR.string.home_latest_version), value = remoteVersion)
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = stringResource(CoreR.string.kitsune_name),
+                    style = MaterialTheme.typography.titleLarge
+                )
             }
+            Spacer(Modifier.height(12.dp))
             AppDetailRow(label = stringResource(CoreR.string.home_installed_version), value = version)
             AppDetailRow(label = stringResource(CoreR.string.home_package), value = LocalContext.current.packageName)
-            if (!KitsuneRelease.hasFeed) {
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = onReleasesPressed) {
-                    Text(stringResource(CoreR.string.kitsune_releases))
-                }
-            }
-
-            if (progress in 1..99) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { progress / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            ManagerUpdatePanel(updates, openPage)
         }
     }
 }
@@ -903,32 +825,6 @@ private fun UninstallComposableDialog(
         onDismiss = onRestoreImage,
     ) {
         Text(text = stringResource(CoreR.string.uninstall_magisk_msg))
-    }
-}
-
-@Composable
-private fun ManagerInstallComposableDialog(
-    update: UpdateInfo,
-    cacheDir: File,
-    onDismiss: () -> Unit,
-    onInstall: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    MagiskDialog(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
-        title = stringResource(CoreR.string.install),
-        confirmText = stringResource(CoreR.string.install),
-        onConfirm = onInstall,
-        dismissText = stringResource(android.R.string.cancel),
-        onDismiss = onDismiss,
-        scrollable = true,
-    ) {
-        MarkdownTextAsync {
-            val text = update.note
-            File(cacheDir, "${update.versionCode}.md").writeText(text)
-            text
-        }
     }
 }
 

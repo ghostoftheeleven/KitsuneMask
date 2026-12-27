@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The test APK is separately installed and has a different Linux UID. -->
+    <permission
+        android:name="${applicationId}.permission.BINDER_TEST"
+        android:protectionLevel="signature" />
+    <application>
+        <service
+            android:name="dev.kitsunemask.bridge.compat.ClientService"
+            android:exported="true"
+            android:permission="${applicationId}.permission.BINDER_TEST" />
+    </application>
+</manifest>

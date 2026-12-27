@@ -22,9 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.motionEventSpy
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -44,7 +47,12 @@ import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.magisk.core.model.su.GrantDuration
+import com.topjohnwu.magisk.core.data.magiskdb.PolicyDao
+import com.topjohnwu.magisk.core.model.su.SuPolicy
+import com.topjohnwu.magisk.ui.component.BiometricAuth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
@@ -59,34 +67,118 @@ internal suspend fun waitForPolicyExpiry(until: Long) {
 
 @Composable
 internal fun grantExpiry(until: Long): String {
-    val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+    val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
     return stringResource(R.string.kitsune_until, date.format(Date(until * 1000L)))
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun KitsuneGrantDialog(
     app: SuGrantAppInfo,
     onDismiss: () -> Unit,
     onConfirm: (GrantDuration, Long) -> Unit
+) = key(app) {
+    var duration by remember { mutableStateOf(GrantDuration.default) }
+    GrantPrompt(
+        label = app.label, packageName = app.packageName, uid = app.uid, shared = app.isSharedUid,
+        titleId = R.string.kitsune_grant_title, onDismiss = onDismiss,
+        onConfirm = { onConfirm(duration, it) },
+    ) {
+        Column(Modifier.selectableGroup()) {
+            GrantDuration.entries.forEach { option ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .selectable(
+                            selected = duration == option,
+                            role = Role.RadioButton,
+                            onClick = { duration = option }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = duration == option, onClick = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        when (option) {
+                            GrantDuration.ALWAYS -> stringResource(R.string.kitsune_forever)
+                            GrantDuration.ONE -> stringResource(R.string.kitsune_one_minute)
+                            else -> stringResource(R.string.kitsune_minutes, option.minutes)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Existing policies keep their exact deadline. Only a change to full access needs a prompt. */
+@Composable
+internal fun rememberPolicyToggle(
+    viewModel: SuperuserViewModel,
+    requireAuth: BiometricAuth,
+    toggle: PolicyToggle,
+): (PolicyItem) -> Unit {
+    var pending by remember { mutableStateOf<PolicyItem?>(null) }
+    pending?.let { item ->
+        key(item) {
+            GrantPrompt(
+                label = item.appName, packageName = item.packageName,
+                uid = PolicyDao.denormalizeUid(item.uid), shared = item.isSharedUid,
+                titleId = if (item.isRestricted) R.string.kitsune_remove_restrictions else R.string.kitsune_grant_title,
+                onDismiss = { pending = null },
+                onConfirm = { expires ->
+                    pending = null
+                    requireAuth { viewModel.changePolicy(item, toggle, expires) }
+                },
+            ) {
+                Text(if (item.until > 0) grantExpiry(item.until) else stringResource(R.string.kitsune_forever))
+            }
+        }
+    }
+    return { item ->
+        if (toggle.target(item) == SuPolicy.ALLOW) pending = item
+        else requireAuth { viewModel.changePolicy(item, toggle, null) }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun GrantPrompt(
+    label: String,
+    packageName: String,
+    uid: Int,
+    shared: Boolean,
+    titleId: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    var duration by remember(app) { mutableStateOf(GrantDuration.TEN) }
     val context = LocalContext.current
-    val timeout = remember(app) { GrantConfirmation.timeout(Config.confirmationTimeout) }
-    val expires = remember(app) { SystemClock.elapsedRealtime() + timeout * 1000L }
-    var remaining by remember(app) { mutableIntStateOf(timeout) }
-    var obscured by remember(app) { mutableStateOf(false) }
-    LaunchedEffect(expires) {
+    val verifiedAt by produceState<Long?>(null, uid, packageName) {
+        val soleOwner = withContext(Dispatchers.IO) { context.packageManager.soleOwner(uid, packageName) }
+        value = if (soleOwner) SystemClock.elapsedRealtime() else -1L
+    }
+    val timeout = remember { GrantConfirmation.timeout(Config.confirmationTimeout) }
+    var shownAt by remember { mutableLongStateOf(-1L) }
+    var now by remember { mutableLongStateOf(-1L) }
+    // Capture one layout timestamp. The first effect can run after layout has
+    // updated the state, but before composition has recomputed its deadline.
+    val start = shownAt
+    // Keep Cancel in place and leave time to read the scope after a slow UID lookup.
+    val ready = verifiedAt?.takeIf { it >= 0 && start >= 0 }?.let { maxOf(it, start) } ?: -1L
+    val expires = start + timeout * 1000L
+    val remaining = if (start < 0 || now < 0) timeout else GrantConfirmation.secondsLeft(expires, now)
+    var obscured by remember { mutableStateOf(false) }
+    if (start >= 0L) LaunchedEffect(expires, ready) {
         while (true) {
-            val now = SystemClock.elapsedRealtime()
-            remaining = GrantConfirmation.secondsLeft(expires, now)
-            if (remaining == 0) break
+            now = SystemClock.elapsedRealtime()
+            if (now >= expires) break
             delay(minOf(1000L, expires - now))
         }
         onDismiss()
     }
     AlertDialog(
-        modifier = Modifier.motionEventSpy { event ->
+        modifier = Modifier.onGloballyPositioned {
+            if (shownAt < 0L) shownAt = SystemClock.elapsedRealtime()
+        }.motionEventSpy { event ->
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
             } else {
@@ -110,7 +202,7 @@ internal fun KitsuneGrantDialog(
                 }
             }
             Column {
-                Text(stringResource(R.string.kitsune_grant_title))
+                Text(stringResource(titleId))
                 Text(
                     stringResource(R.string.kitsune_expiring, remaining),
                     style = MaterialTheme.typography.bodyMedium
@@ -119,44 +211,36 @@ internal fun KitsuneGrantDialog(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(app.label, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                Text(app.packageName)
-                Text("UID ${app.uid}", style = MaterialTheme.typography.labelLarge)
-                if (app.isSharedUid) {
+                Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                Text(packageName)
+                Text("UID $uid", style = MaterialTheme.typography.labelLarge)
+                if (verifiedAt == null || verifiedAt == -1L) {
+                    if (verifiedAt == -1L) {
+                        Text(stringResource(R.string.kitsune_grant_uid_blocked), color = MaterialTheme.colorScheme.error)
+                    } else {
+                        Text(stringResource(R.string.loading))
+                    }
+                    return@Column
+                }
+                if (shared) {
                     Text(stringResource(R.string.kitsune_shared_grant), color = MaterialTheme.colorScheme.error)
                 }
                 Text(
                     stringResource(R.string.kitsune_grant_scope),
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
-                Column(Modifier.selectableGroup()) {
-                    GrantDuration.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .selectable(
-                                    selected = duration == option,
-                                    role = Role.RadioButton,
-                                    onClick = { duration = option }
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = duration == option, onClick = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                if (option == GrantDuration.ALWAYS) stringResource(R.string.kitsune_forever)
-                                else stringResource(R.string.kitsune_minutes, option.minutes)
-                            )
-                        }
-                    }
-                }
+                content()
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (GrantConfirmation.canConfirm(expires, SystemClock.elapsedRealtime(), obscured)) {
-                    onConfirm(duration, expires)
-                } else onDismiss()
-            }) {
+            TextButton(
+                enabled = GrantConfirmation.canConfirm(ready, expires, now, obscured),
+                onClick = {
+                    if (GrantConfirmation.canConfirm(ready, expires, SystemClock.elapsedRealtime(), obscured)) {
+                        onConfirm(expires)
+                    } else onDismiss()
+                }
+            ) {
                 Text(stringResource(R.string.kitsune_grant_confirm))
             }
         },

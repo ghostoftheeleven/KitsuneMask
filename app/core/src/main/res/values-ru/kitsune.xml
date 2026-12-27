@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kitsune_notice">Альфа для эмуляторов Android. Установку и восстановление на телефонах не проверяли. Не прошивайте эту сборку.</string>
-    <string name="kitsune_local">Обновления вручную</string>
     <string name="kitsune_releases">Выпуски на GitHub</string>
     <string name="kitsune_avd_remove">Удаление Kitsune с эмулятора</string>
     <string name="kitsune_avd_restore">Выключите эмулятор Android SDK и запустите его без снимка состояния с исходным ramdisk из SDK. Затем вернитесь сюда, чтобы удалить приложение. При удалении только приложения служба останется активной. Для полного отката восстановите чистую копию виртуального устройства.</string>

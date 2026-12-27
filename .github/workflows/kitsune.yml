@@ -1,9 +1,9 @@
 name: Kitsune Mask
 on:
   push:
-    branches: [kitsune]
+    branches: [main, kitsune]
   pull_request:
-    branches: [kitsune]
+    branches: [main, kitsune]
   workflow_dispatch:
 
 permissions:
@@ -46,4 +46,8 @@ jobs:
         run: ./build.py -v clippy -d
       - name: Android checks
         working-directory: app
-        run: ../scripts/env.py ./gradlew :apk:testDebugUnitTest :apk:lintDebug :core:lintDebug
+        run: |
+          ../scripts/env.py ./gradlew :apk:testDebugUnitTest :apk:lintDebug :core:lintDebug \
+            :phone:assembleDebug :phone:lintDebug :bridge:testDebugUnitTest :bridge:lintDebug
+          export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+          ../scripts/env.py python3 -B ../kitsune/verify_phone.py --debug phone/build/outputs/apk/debug/phone-debug.apk

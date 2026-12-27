@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_packages_title">App access</string>
+    <string name="km_packages_summary">Canta · Install with Options</string>
+    <string name="km_packages_empty">No verified apps found. Install a supported version of Canta or Install with Options.</string>
+    <string name="km_packages_remove">Remove user-installed apps for the current Android user.</string>
+    <string name="km_packages_install">Install and update regular APKs for the current Android user.</string>
+    <string name="km_packages_adb">ADB via computer</string>
+    <string name="km_packages_root">Root</string>
+    <string name="km_packages_su">Manage direct root access separately in Superuser.</string>
+    <string name="km_packages_no_root">Root and Superuser require active Magisk.</string>
+    <string name="km_packages_confirm">Allow access for 5 minutes?</string>
+    <string name="km_packages_uid">UID %1$d</string>
+    <string name="km_packages_scope">Only this action is allowed. The app cannot run arbitrary commands or code through this connection.</string>
+    <string name="km_packages_waiting">Waiting for computer</string>
+    <string name="km_packages_usb">On the connected computer, run kitsune/package_access.py with -s SERIAL.</string>
+    <string name="km_packages_connecting">Connecting</string>
+    <string name="km_packages_active">Access active</string>
+    <string name="km_packages_session">%1$s · %2$s</string>
+    <string name="km_packages_remaining">Time left %1$d:%2$02d</string>
+    <string name="km_packages_open">Open app</string>
+    <string name="km_packages_revoke">Revoke</string>
+    <string name="km_packages_back">Back to apps</string>
+    <string name="km_packages_error">Connection failed. Check the selected mode and try again.</string>
+    <string name="km_packages_changed">Unable to verify the app or access mode. Check your selection and try again.</string>
+</resources>

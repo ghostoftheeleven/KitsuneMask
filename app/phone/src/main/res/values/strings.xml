@@ -1,0 +1,13 @@
+<resources>
+    <string name="phone_name">Kitsune Phone</string>
+    <string name="phone_edition">Phone preview · 02</string>
+    <string name="phone_device">Device</string>
+    <string name="phone_os">Android %1$s · API %2$d</string>
+    <string name="phone_build">Build type</string>
+    <string name="phone_arch">Supported ABIs</string>
+    <string name="phone_unknown">Unknown</string>
+    <string name="phone_privacy">Device information and ZIP checks work locally without root or a network.</string>
+    <string name="phone_scope">Access limits</string>
+    <string name="phone_adb">On production Android builds, USB and wireless debugging both provide a shell with limited privileges. Neither grants root.</string>
+    <string name="phone_system">This preview cannot install Magisk or modules. Device details alone cannot establish firmware compatibility.</string>
+</resources>

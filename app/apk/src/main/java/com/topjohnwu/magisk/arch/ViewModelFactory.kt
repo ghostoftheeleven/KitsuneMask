@@ -17,7 +17,7 @@ import com.topjohnwu.magisk.ui.superuser.SuperuserGrantViewModel
 import com.topjohnwu.magisk.ui.superuser.SuperuserViewModel
 
 val VMFactory: ViewModelProvider.Factory = viewModelFactory {
-    initializer { HomeViewModel(ServiceLocator.networkService) }
+    initializer { HomeViewModel() }
     initializer { LogViewModel(ServiceLocator.logRepo) }
     initializer { SuperuserViewModel(ServiceLocator.policyDB) }
     initializer { SuperuserGrantViewModel(ServiceLocator.policyDB) }

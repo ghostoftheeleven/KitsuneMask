@@ -1,0 +1,11 @@
+<resources>
+    <string name="ipc_request">Client permission request</string>
+    <string name="ipc_allowed">Connected client</string>
+    <string name="ipc_identity">%1$s · UID %2$d</string>
+    <string name="ipc_remaining">%1$d seconds left</string>
+    <string name="ipc_scope">Allow this test client to check Kitsune’s Android permissions for 5 minutes. No ADB or root access.</string>
+    <string name="ipc_granted">Permission checks allowed for up to 5 minutes. Closing the connection ends access.</string>
+    <string name="ipc_allow">Allow access</string>
+    <string name="ipc_deny">Deny</string>
+    <string name="ipc_revoke">Revoke</string>
+</resources>

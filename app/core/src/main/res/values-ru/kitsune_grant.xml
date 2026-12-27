@@ -1,8 +1,20 @@
 <resources>
+    <string name="kitsune_remove_restrictions">Снять ограничения прав суперпользователя для этого приложения?</string>
     <string name="kitsune_grant_title">Разрешить доступ суперпользователя?</string>
     <string name="kitsune_grant_scope">Срок действует для новых запросов. Уже запущенные процессы сохраняют свои права.</string>
     <string name="kitsune_shared_grant">Доступ получат все приложения с этим UID.</string>
+    <string name="kitsune_grant_uid_blocked">Выдача прав заблокирована. Не удалось подтвердить, что этот UID использует только выбранное приложение.</string>
+    <string name="kitsune_one_minute">1 минута</string>
     <string name="kitsune_minutes">%1$d минут</string>
+    <string name="kitsune_policy_all">Все · %1$d</string>
+    <string name="kitsune_policy_allowed">С доступом · %1$d</string>
+    <string name="kitsune_policy_temporary">Временные · %1$d</string>
+    <string name="kitsune_policy_counts">Счётчики учитывают каждый UID один раз. Нажмите на приложение, чтобы проверить или отозвать доступ.</string>
+    <string name="kitsune_policy_no_allowed">Нет UID с активным доступом.</string>
+    <string name="kitsune_policy_no_temporary">Нет UID с временным доступом.</string>
+    <string name="kitsune_policy_shared">Изменения затронут все приложения с этим UID.</string>
+    <string name="kitsune_revoke_uid">Отозвать доступ для UID %1$d?</string>
+    <string name="kitsune_revoke_scope">Правило будет удалено для всех приложений с этим UID. Отзыв действует на новые запросы. Уже запущенные процессы сохранят свои права.</string>
     <string name="kitsune_forever">До отзыва</string>
     <string name="kitsune_grant_confirm">Разрешить</string>
     <string name="kitsune_until">До %1$s</string>

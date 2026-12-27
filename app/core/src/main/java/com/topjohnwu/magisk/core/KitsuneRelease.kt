@@ -5,6 +5,7 @@ object KitsuneRelease {
     const val owner = "ghostoftheeleven"
     const val repository = "KitsuneMask"
     const val releases = "https://github.com/$owner/$repository/releases"
-    const val avdGuide = "https://github.com/$owner/$repository/blob/kitsune/kitsune/AVD.md"
+    const val avdGuide = "https://github.com/$owner/$repository/blob/main/kitsune/AVD.md"
+    // The upstream Magisk feed remains disabled. ManagerUpdater reads our releases separately.
     val hasFeed: Boolean = false
 }

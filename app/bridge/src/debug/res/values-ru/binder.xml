@@ -1,0 +1,11 @@
+<resources>
+    <string name="ipc_request">Запрос от приложения</string>
+    <string name="ipc_allowed">Подключённое приложение</string>
+    <string name="ipc_identity">%1$s · UID %2$d</string>
+    <string name="ipc_remaining">Осталось %1$d с</string>
+    <string name="ipc_scope">Разрешить тестовому клиенту проверять разрешения Android у Kitsune на 5 минут? Доступ к ADB и root не предоставляется.</string>
+    <string name="ipc_granted">Проверка разрешений доступна до 5 минут. Закрытие соединения завершит сеанс.</string>
+    <string name="ipc_allow">Разрешить</string>
+    <string name="ipc_deny">Отклонить</string>
+    <string name="ipc_revoke">Отозвать</string>
+</resources>

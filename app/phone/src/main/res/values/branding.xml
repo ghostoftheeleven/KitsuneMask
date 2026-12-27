@@ -1,0 +1,5 @@
+<resources>
+    <drawable name="ic_launcher">@drawable/ic_logo</drawable>
+    <color name="ic_launcher_background">#FF004C</color>
+    <string name="phone_brand" translatable="false">Kitsune Mask</string>
+</resources>
