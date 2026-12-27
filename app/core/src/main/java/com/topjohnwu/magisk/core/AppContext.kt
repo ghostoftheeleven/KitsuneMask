@@ -91,8 +91,8 @@ object AppContext : ContextWrapper(null),
             UiThreadHandler.executor,
             RootUtils.Connection
         )
-        // Pre-heat the shell ASAP
-        Shell.getShell(null) {}
+        // SplashController owns the first shell request. An async preheat here
+        // lets a second caller see a cached shell before ShellInit fills Info.env.
 
         networkObserver = NetworkObserver.init(this)
         if (!BuildConfig.DEBUG) {
