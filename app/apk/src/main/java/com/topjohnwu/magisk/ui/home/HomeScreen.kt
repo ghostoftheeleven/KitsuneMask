@@ -50,6 +50,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
@@ -120,6 +121,7 @@ fun HomeScreen(
     var managerUpdate by rememberSaveable { mutableStateOf<UpdateInfo?>(null) }
     var showEnvFixDialog by rememberSaveable { mutableStateOf(false) }
     var showInstallDialog by rememberSaveable { mutableStateOf(false) }
+    var showAvdGuide by rememberSaveable { mutableStateOf(false) }
     var envFixCode by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(uiState.showUninstall) {
@@ -143,6 +145,35 @@ fun HomeScreen(
     }
 
     LoadingDialog(visible = uiState.showLoading)
+
+    if (showAvdGuide) {
+        MagiskDialog(
+            onDismissRequest = { showAvdGuide = false },
+            title = stringResource(CoreR.string.kitsune_avd_title),
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = { showAvdGuide = false },
+            scrollable = true,
+        ) {
+            Column {
+                val message = when {
+                    HomeViewModel.needsAvdUpdate() ->
+                        stringResource(CoreR.string.kitsune_avd_mismatch, BuildConfig.APP_VERSION_NAME)
+                    Info.env.isActive -> stringResource(CoreR.string.kitsune_avd_ready)
+                    else -> stringResource(CoreR.string.kitsune_avd_instructions)
+                }
+                Text(message)
+                TextButton(onClick = { viewModel.onLinkPressed(KitsuneRelease.avdGuide) }) {
+                    Text(stringResource(CoreR.string.kitsune_avd_guide))
+                }
+                TextButton(onClick = {
+                    showAvdGuide = false
+                    showInstallDialog = true
+                }) {
+                    Text(stringResource(CoreR.string.kitsune_avd_tools))
+                }
+            }
+        }
+    }
 
     if (showUninstallDialog && Info.isEmulator) {
         val active = Info.env.isActive
@@ -260,12 +291,7 @@ fun HomeScreen(
                     state = uiState.magiskState,
                     version = uiState.magiskInstalledVersion,
                     onInstallClicked = {
-                        if (HomeViewModel.needsAvdUpdate()) {
-                            envFixCode = 2
-                            showEnvFixDialog = true
-                        } else {
-                            showInstallDialog = true
-                        }
+                        if (Info.isEmulator) showAvdGuide = true else showInstallDialog = true
                     }
                 )
 
@@ -506,43 +532,47 @@ private fun CoreCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    painter = painterResource(CoreR.drawable.ic_magisk_outline),
-                    contentDescription = null,
-                    tint = if (isInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(48.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-                Column {
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_magisk_outline),
+                contentDescription = null,
+                tint = if (isInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(48.dp)
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
                         text = stringResource(CoreR.string.magisk),
+                        modifier = Modifier.padding(end = 8.dp).align(Alignment.CenterVertically),
                         style = MaterialTheme.typography.titleLarge
                     )
-                    Text(
-                        text = if (isInstalled) {
-                            version.ifEmpty { stringResource(CoreR.string.not_available) }
-                        } else {
-                            stringResource(CoreR.string.not_installed)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isInstalled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.error
+                    if (Info.isEmulator) {
+                        FilledTonalButton(onClick = onInstallClicked) {
+                            Text(stringResource(CoreR.string.kitsune_avd_setup))
                         }
-                    )
+                    } else if (actionLabel != null) {
+                        InstallButton(
+                            label = actionLabel,
+                            onClick = onInstallClicked,
+                            isPrimary = !isInstalled,
+                        )
+                    }
                 }
-            }
-
-            if (actionLabel != null) {
-                InstallButton(
-                    label = actionLabel,
-                    onClick = onInstallClicked,
-                    isPrimary = !isInstalled,
+                Text(
+                    text = if (isInstalled) {
+                        version.ifEmpty { stringResource(CoreR.string.not_available) }
+                    } else {
+                        stringResource(CoreR.string.not_installed)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isInstalled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
                 )
             }
         }

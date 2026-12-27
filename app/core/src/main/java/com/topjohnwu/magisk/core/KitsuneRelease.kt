@@ -5,5 +5,6 @@ object KitsuneRelease {
     const val owner = "ghostoftheeleven"
     const val repository = "KitsuneMask"
     const val releases = "https://github.com/$owner/$repository/releases"
+    const val avdGuide = "https://github.com/$owner/$repository/blob/kitsune/kitsune/AVD.md"
     val hasFeed: Boolean = false
 }
