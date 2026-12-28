@@ -15,4 +15,5 @@
     <string name="kitsune_avd_mismatch">Эмулятору нужен совместимый ramdisk. Выключите виртуальное устройство и запустите его без снимка состояния с копией исходного ramdisk SDK, подготовленной для Kitsune %1$s. После обновления одного приложения продолжает работать старая служба.</string>
     <string name="kitsune_support">Поддержать проект Magisk</string>
     <string name="kitsune_credits">Разработчики Kitsune и Magisk</string>
+    <string name="kitsune_about">О проекте</string>
 </resources>

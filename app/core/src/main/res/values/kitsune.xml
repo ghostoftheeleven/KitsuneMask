@@ -16,4 +16,5 @@
     <string name="kitsune_avd_mismatch">The emulator needs a matching ramdisk. Shut down the virtual device and cold boot it with a copy of the original SDK ramdisk prepared for Kitsune %1$s. Updating the app alone leaves the old service running.</string>
     <string name="kitsune_support">Support the Magisk project</string>
     <string name="kitsune_credits">Kitsune and Magisk contributors</string>
+    <string name="kitsune_about">About the project</string>
 </resources>

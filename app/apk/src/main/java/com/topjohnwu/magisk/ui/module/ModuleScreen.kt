@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -370,42 +371,40 @@ private fun ModuleCard(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 AnimatedVisibility(
-                    visible = item.isEnabled && !item.isRemoved,
+                    visible = item.isEnabled && !item.isRemoved && item.showAction,
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (item.showAction) {
-                            FilledTonalButton(
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                // Drop taps while a screen transition runs, so a quick
-                                // second tap can't open another screen
-                                onClick = dropUnlessResumed {
-                                    viewModel.runAction(item.module.base.name, item.module.name)
-                                },
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        modifier = Modifier.size(18.dp),
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = null
-                                    )
-                                    Text(
-                                        text = stringResource(CoreR.string.module_action),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
-                            }
+                    FilledTonalButton(
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        // Drop taps while a screen transition runs, so a quick
+                        // second tap can't open another screen
+                        onClick = dropUnlessResumed {
+                            viewModel.runAction(item.module.base.name, item.module.name)
+                        },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                modifier = Modifier.size(18.dp),
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null
+                            )
+                            Text(
+                                text = stringResource(CoreR.string.module_action),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                     }
                 }
-
-                Spacer(Modifier.weight(1f))
 
                 AnimatedVisibility(
                     visible = item.showUpdate && item.updateReady,
@@ -413,7 +412,6 @@ private fun ModuleCard(
                     exit = fadeOut()
                 ) {
                     FilledTonalButton(
-                        modifier = Modifier.padding(end = 8.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = colorScheme.tertiaryContainer,
                             contentColor = colorScheme.onTertiaryContainer

@@ -60,27 +60,19 @@ internal object Wireless {
      * and waits for a fixed end marker. Callers supply only the fixed launch
      * template with a PackageManager-resolved manager APK path.
      */
-    fun exec(context: Context, port: Int, command: String, maxBytes: Int = 4096): String {
-        require(port in 1024..65535 && maxBytes in 256..16384)
+    fun launch(context: Context, port: Int, command: String): Boolean {
+        require(port in 1024..65535)
         require(command.length in 1..600 && command.none { it == '\n' || it == '\r' || it.code == 0 })
         // Create local key material lazily if needed; remote adbd still decides
         // whether this key is trusted (or whether pairing is required).
         Client(PairingKey.load(context, create = true)).use { client ->
             check(client.connect(HOST, port))
-            val probe = "shell:if [ \"\$(id -u)\" = 2000 ]; then $command; echo KITSUNE_EXEC_END; fi"
-            val out = ByteArrayOutputStream()
-            client.openStream(probe).use { stream ->
-                val input = stream.openInputStream()
-                val bytes = ByteArray(1024)
-                while (out.size() < maxBytes) {
-                    val count = input.read(bytes)
-                    if (count < 0) break
-                    out.write(bytes, 0, count)
-                    val text = out.toString("UTF-8")
-                    if (text.contains("KITSUNE_EXEC_END")) break
-                }
+            // Match the desktop launcher's non-interactive transport (adb shell -T).
+            // A legacy shell PTY can close as soon as the completion marker is read.
+            val probe = "shell,v2,raw:if [ \"\$(id -u)\" = 2000 ]; then $command; echo KITSUNE_EXEC_END; fi"
+            return client.openStream(probe).use { stream ->
+                hasLaunchMarker(stream.openInputStream())
             }
-            return out.toString("UTF-8")
         }
     }
 }

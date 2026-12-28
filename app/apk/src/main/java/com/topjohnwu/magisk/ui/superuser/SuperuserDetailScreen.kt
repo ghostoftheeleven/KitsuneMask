@@ -156,7 +156,7 @@ fun SuperuserDetailScreen(
                 ) {
                     AppIcon(
                         packageName = item.packageName,
-                        contentDescription = item.appName,
+                        contentDescription = if (shared) item.appName else null,
                         modifier = Modifier.size(48.dp)
                     )
                     Spacer(Modifier.width(16.dp))
@@ -173,11 +173,13 @@ fun SuperuserDetailScreen(
                             }
                         }
                         Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = packages,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (shared || packages != item.title) {
+                            Text(
+                                text = packages,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (item.until > 0L) {
                             Text(grantExpiry(item.until), color = MaterialTheme.colorScheme.primary)
                         }

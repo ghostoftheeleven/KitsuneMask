@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="km_updates_title">Обновления</string>
     <string name="km_update_check">Проверить обновления</string>
+    <string name="km_update_check_short">Проверить</string>
+    <string name="km_update_releases_short">Выпуски</string>
     <string name="km_update_at_start">Проверять при запуске</string>
-    <string name="km_update_checking">Ищем обновления на GitHub…</string>
-    <string name="km_update_current">Установлена последняя версия.</string>
-    <string name="km_update_ahead">Установленная версия новее последнего выпуска.</string>
-    <string name="km_update_available">Доступна новая версия · %1$s</string>
-    <string name="km_update_size">Скачать APK · %1$s</string>
-    <string name="km_update_note">Обновится только менеджер. Системная часть Magisk и загрузочный образ останутся без изменений.</string>
-    <string name="km_update_progress">Загрузка · %1$d%%</string>
-    <string name="km_update_verified">Файл и подпись проверены</string>
+    <string name="km_update_checking">Ищем обновления…</string>
+    <string name="km_update_current">Обновлений нет</string>
+    <string name="km_update_ahead">Версия новее последнего выпуска</string>
+    <string name="km_update_available">Доступна версия %1$s</string>
+    <string name="km_update_size">Скачать APK (%1$s)</string>
+    <string name="km_update_note">Обновится только менеджер.</string>
+    <string name="km_update_progress">Загрузка %1$d%%</string>
+    <string name="km_update_verified">Файл и подпись проверены (%1$s)</string>
     <string name="km_update_verify">Проверяем APK…</string>
-    <string name="km_update_install">Установить обновление</string>
+    <string name="km_update_install">Установить</string>
     <string name="km_update_limit">Достигнут лимит запросов GitHub. Повторите попытку позже.</string>
     <string name="km_update_empty">Выпуски Kitsune не найдены.</string>
     <string name="km_update_network">Не удалось подключиться к GitHub. Проверьте соединение и повторите попытку.</string>

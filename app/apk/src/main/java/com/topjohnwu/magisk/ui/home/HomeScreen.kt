@@ -2,8 +2,7 @@ package com.topjohnwu.magisk.ui.home
 
 import android.os.Build
 import android.os.PowerManager
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +28,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
@@ -68,10 +68,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
@@ -82,7 +82,6 @@ import com.topjohnwu.magisk.core.KitsuneRelease
 import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
-import com.topjohnwu.magisk.ui.MagiskAccentColor
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.ktx.reboot
 import com.topjohnwu.magisk.ui.component.AdaptiveColumns
@@ -265,37 +264,18 @@ fun HomeScreen(
                     }
                 )
 
-                StatusCard()
-
+                ShizukuServiceCard()
+            },
+            second = {
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
                     version = uiState.managerInstalledVersion,
                     updates = viewModel.managerUpdates,
                     openPage = viewModel::onLinkPressed,
                 )
-            },
-            second = {
-                ShizukuServiceCard()
                 KitsuneModuleCheck()
 
-                Text(
-                    text = stringResource(CoreR.string.kitsune_support),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-
-                SupportCard(onLinkClicked = viewModel::onLinkPressed)
-
-                Text(
-                    text = stringResource(CoreR.string.kitsune_credits),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-                DevelopersCard(onLinkClicked = viewModel::onLinkPressed)
+                ProjectCard(onLinkClicked = viewModel::onLinkPressed)
             },
         )
     }
@@ -544,9 +524,10 @@ private fun CoreCard(
                 )
             }
         }
+        HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        CoreStatus()
     }
 }
-
 
 @Composable
 private fun AppCard(
@@ -565,21 +546,8 @@ private fun AppCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(CoreR.drawable.ic_magisk),
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp).background(MagiskAccentColor, CircleShape)
-                )
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = stringResource(CoreR.string.kitsune_name),
-                    style = MaterialTheme.typography.titleLarge
-                )
-            }
-            Spacer(Modifier.height(12.dp))
+            Text(stringResource(CoreR.string.km_updates_title), style = MaterialTheme.typography.titleLarge)
             AppDetailRow(label = stringResource(CoreR.string.home_installed_version), value = version)
-            AppDetailRow(label = stringResource(CoreR.string.home_package), value = LocalContext.current.packageName)
             ManagerUpdatePanel(updates, openPage)
         }
     }
@@ -611,119 +579,72 @@ private fun AppDetailRow(
     }
 }
 
-private data class StatusInfo(val label: String, val status: String)
-
 @Composable
-private fun StatusCard(
-    modifier: Modifier = Modifier
-) {
-    val statuses = listOf(
-        StatusInfo(
-            label = stringResource(CoreR.string.zygisk),
-            status = stringResource(if (Info.isZygiskEnabled) CoreR.string.enabled else CoreR.string.disabled)
-        ),
-        StatusInfo(
-            label = stringResource(CoreR.string.ramdisk),
-            status = stringResource(if (Info.ramdisk) CoreR.string.yes else CoreR.string.no)
-        )
-    )
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            statuses.forEachIndexed { index, info ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = info.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = info.status,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                if (index < statuses.lastIndex) {
-                    VerticalDivider(
-                        thickness = 0.5.dp,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                }
+private fun CoreStatus() {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        listOf(
+            CoreR.string.zygisk to if (Info.isZygiskEnabled) CoreR.string.enabled else CoreR.string.disabled,
+            CoreR.string.ramdisk to if (Info.ramdisk) CoreR.string.yes else CoreR.string.no,
+        ).forEachIndexed { index, (label, value) ->
+            if (index > 0) VerticalDivider(Modifier.padding(vertical = 12.dp))
+            Column(
+                Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(stringResource(value), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 }
 
 @Composable
-private fun SupportCard(
-    onLinkClicked: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun ProjectCard(onLinkClicked: (String) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = stringResource(CoreR.string.home_support_content),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                stringResource(CoreR.string.kitsune_about),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
             )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilledTonalButton(
-                    onClick = { onLinkClicked(Const.Url.PATREON_URL) },
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-                ) {
-                    Icon(
-                        painter = painterResource(CoreR.drawable.ic_patreon),
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize),
-                    )
+            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+        }
+        if (expanded) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                AppDetailRow(stringResource(CoreR.string.home_package), LocalContext.current.packageName)
+                TextButton(onClick = { onLinkClicked(KitsuneRelease.source) }) {
+                    Icon(painterResource(CoreR.drawable.ic_github), null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(
-                        text = stringResource(CoreR.string.patreon),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Text(stringResource(CoreR.string.home_item_source))
                 }
-                FilledTonalButton(
-                    onClick = { onLinkClicked("https://paypal.me/magiskdonate") },
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-                ) {
-                    Icon(
-                        painter = painterResource(CoreR.drawable.ic_paypal),
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize),
-                    )
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(
-                        text = stringResource(CoreR.string.paypal),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                Text(stringResource(CoreR.string.kitsune_support), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        LinkInfo(CoreR.string.patreon, CoreR.drawable.ic_patreon, Const.Url.PATREON_URL),
+                        LinkInfo(CoreR.string.paypal, CoreR.drawable.ic_paypal, "https://paypal.me/magiskdonate"),
+                    ).forEach { link ->
+                        TextButton(onClick = { onLinkClicked(link.url) }) {
+                            Icon(painterResource(link.icon), null, Modifier.size(ButtonDefaults.IconSize))
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text(stringResource(link.label))
+                        }
+                    }
                 }
+                Text(stringResource(CoreR.string.kitsune_credits), style = MaterialTheme.typography.titleSmall)
             }
+            DeveloperList(onLinkClicked)
         }
     }
 }
@@ -756,53 +677,46 @@ private val developers = listOf(
         LinkInfo(CoreR.string.twitter, CoreR.drawable.ic_twitter, "https://x.com/canyie2977"),
         LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/canyie"),
     )),
+    DeveloperInfo("ghostoftheeleven", listOf(
+        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/ghostoftheeleven"),
+    )),
 )
 
 @Composable
-private fun DevelopersCard(
-    onLinkClicked: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column {
-            developers.forEachIndexed { index, dev ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "@${dev.name}",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        dev.links.forEach { link ->
-                            IconButton(onClick = { onLinkClicked(link.url) }) {
-                                Icon(
-                                    painter = painterResource(link.icon),
-                                    contentDescription = stringResource(link.label),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
+private fun DeveloperList(onLinkClicked: (String) -> Unit) {
+    developers.forEachIndexed { index, dev ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "@${dev.name}",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                dev.links.forEach { link ->
+                    IconButton(onClick = { onLinkClicked(link.url) }) {
+                        Icon(
+                            painter = painterResource(link.icon),
+                            contentDescription = stringResource(link.label),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
-                if (index < developers.lastIndex) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        modifier = Modifier.padding(horizontal = 18.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                }
             }
+        }
+        if (index < developers.lastIndex) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                modifier = Modifier.padding(horizontal = 18.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
         }
     }
 }

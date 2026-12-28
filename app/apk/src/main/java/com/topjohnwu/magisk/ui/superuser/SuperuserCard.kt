@@ -56,6 +56,11 @@ fun SuperuserAppListItem(
     expiry: String? = null,
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
+    val subtitle = when {
+        title == packageName -> expiry
+        expiry == null -> packageName
+        else -> "$packageName\n$expiry"
+    }
     ListItem(
         modifier = modifier,
         leadingContent = {
@@ -78,13 +83,15 @@ fun SuperuserAppListItem(
                 }
             }
         },
-        supportingContent = {
-            Text(
-                text = if (expiry == null) packageName else "$packageName\n$expiry",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
+        supportingContent = if (subtitle != null) {
+            {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else null,
         trailingContent = trailingContent,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )

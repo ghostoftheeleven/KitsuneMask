@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: Manager and core versions / Версии менеджера и системной части
-      placeholder: 31.1-kitsune.alpha.3 (3110003) / 31.1-kitsune.alpha.3 (31100)
+      placeholder: 31.1-kitsune.alpha.4 (3110004) / 31.1-kitsune.alpha.4 (31100)
     validations:
       required: true
   - type: input

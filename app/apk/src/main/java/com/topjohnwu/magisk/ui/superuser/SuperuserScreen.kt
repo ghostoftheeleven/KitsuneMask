@@ -42,6 +42,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,6 +121,7 @@ fun SuperuserScreen(
         val overview = remember(uiState.policies) {
             PolicyOverview(uiState.policies, System.currentTimeMillis() / 1000L)
         }
+        val hasPolicies = overview.rows(PolicyFilter.ALL).isNotEmpty()
         val visible = overview.rows(filter)
 
         val listBottomPadding = padding.calculateBottomPadding() + if (isFabAtBottom) 92.dp else 12.dp
@@ -149,35 +152,37 @@ fun SuperuserScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (choice in PolicyFilter.entries) {
-                            val label = when (choice) {
-                                PolicyFilter.ALL -> CoreR.string.kitsune_policy_all
-                                PolicyFilter.ALLOWED -> CoreR.string.kitsune_policy_allowed
-                                PolicyFilter.TEMPORARY -> CoreR.string.kitsune_policy_temporary
+            if (hasPolicies) {
+                item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (choice in PolicyFilter.entries) {
+                                val label = when (choice) {
+                                    PolicyFilter.ALL -> CoreR.string.kitsune_policy_all
+                                    PolicyFilter.ALLOWED -> CoreR.string.kitsune_policy_allowed
+                                    PolicyFilter.TEMPORARY -> CoreR.string.kitsune_policy_temporary
+                                }
+                                FilterChip(
+                                    selected = filter == choice,
+                                    onClick = { filter = choice },
+                                    label = { Text(stringResource(label, overview.count(choice))) }
+                                )
                             }
-                            FilterChip(
-                                selected = filter == choice,
-                                onClick = { filter = choice },
-                                label = { Text(stringResource(label, overview.count(choice))) }
+                        }
+                        if (visible.isNotEmpty()) {
+                            Text(
+                                text = stringResource(CoreR.string.kitsune_policy_counts),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp)
                             )
                         }
-                    }
-                    if (visible.isNotEmpty()) {
-                        Text(
-                            text = stringResource(CoreR.string.kitsune_policy_counts),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
                     }
                 }
             }
             if (visible.isEmpty()) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyPolicyList(filter)
+                    EmptyPolicyList(if (hasPolicies) filter else PolicyFilter.ALL)
                 }
             }
             items(
@@ -243,6 +248,7 @@ private fun PolicyCard(
         modifier = modifier.alpha(if (item.isEnabled) 1f else 0.5f),
         trailingContent = {
             Switch(
+                modifier = Modifier.semantics { contentDescription = item.title },
                 checked = item.isEnabled,
                 enabled = item.isKnown,
                 onCheckedChange = { onToggle() }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -150,7 +152,7 @@ internal fun ShizukuServiceCard() {
     if (Const.USER_ID != 0 || Info.isHeadlessSystemUser) return
     val context = LocalContext.current
     val state by ServiceClient.state.collectAsStateWithLifecycle()
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable(state.running) { mutableStateOf(false) }
 
     LaunchedEffect(context) { ServiceClient.start(context) }
     LifecycleResumeEffect(Unit) {
@@ -167,46 +169,40 @@ internal fun ShizukuServiceCard() {
     val modeText = state.mode?.let { stringResource(modeLabel(it)) }
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.km_service_title), style = MaterialTheme.typography.titleLarge)
-                if (state.running && modeText != null) {
-                    Text(
-                        stringResource(R.string.km_service_running, modeText),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
-                    Text(stringResource(R.string.km_service_summary), style = MaterialTheme.typography.bodyMedium)
+            val toggle = if (state.running) Modifier.clickable(role = Role.Button) { expanded = !expanded }
+                else Modifier
+            Row(toggle.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.km_service_title), style = MaterialTheme.typography.titleLarge)
+                    if (state.running && modeText != null) {
+                        Text(
+                            stringResource(R.string.km_service_running, modeText),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
+                if (state.running) Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }
-            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-        }
-        if (expanded || state.running) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (state.running) RunningContent(state) else StoppedContent(state.running)
-            }
+            if (!state.running) StoppedContent() else if (expanded) RunningContent(state)
         }
     }
 }
 
 @SuppressLint("LogNotTimber")
 @Composable
-private fun StoppedContent(running: Boolean) {
+private fun StoppedContent() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sourceDir = remember(context) { context.applicationInfo.sourceDir }
-    var useWifi by remember { mutableStateOf(Build.VERSION.SDK_INT >= 30) }
+    var manual by rememberSaveable { mutableStateOf(false) }
     var pairingPort by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var connectPort by remember { mutableStateOf("") }
@@ -218,17 +214,11 @@ private fun StoppedContent(running: Boolean) {
         onPauseOrDispose { code = "" }
     }
 
-    // Clear launch spinner once the service announces its binder or after timeout.
-    LaunchedEffect(running, startAttempt) {
-        if (running) {
-            busy = false
-            status = 0
-            code = ""
-            return@LaunchedEffect
-        }
+    // The running card replaces this content as soon as the binder arrives.
+    LaunchedEffect(startAttempt) {
         if (startAttempt > 0L) {
             delay(20_000L)
-            if (SystemClock.elapsedRealtime() >= startAttempt && !ServiceClient.state.value.running) {
+            if (busy && !ServiceClient.state.value.running) {
                 busy = false
                 status = R.string.km_service_start_failed
             }
@@ -236,7 +226,7 @@ private fun StoppedContent(running: Boolean) {
     }
 
     fun launchViaWifi() {
-        if (busy || running || Build.VERSION.SDK_INT < 30) return
+        if (busy || Build.VERSION.SDK_INT < 30) return
         val port = portOrNull(connectPort) ?: return
         val command = runCatching { ServicePolicy.serverStartCommand(sourceDir, ServiceMode.ADB) }.getOrNull()
         if (command == null) {
@@ -272,24 +262,93 @@ private fun StoppedContent(running: Boolean) {
     }
 
     if (Build.VERSION.SDK_INT >= 30) {
+        val progress by ShizukuWirelessPair.progress.collectAsStateWithLifecycle()
+        val message = progress
+        if (message != null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(
+                stringResource(if (message == R.string.km_wifi_search) R.string.km_wifi_return else message),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = { ShizukuWirelessPair.cancel(context) }) {
+                Text(stringResource(android.R.string.cancel))
+            }
+            return
+        }
+        Text(
+            stringResource(R.string.km_wifi_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = useWifi, enabled = !busy, onClick = { useWifi = true },
-                label = { Text(stringResource(R.string.km_service_tab_wifi)) },
-            )
-            FilterChip(
-                selected = !useWifi, enabled = !busy, onClick = { useWifi = false },
-                label = { Text(stringResource(R.string.km_service_tab_root)) },
-            )
+            WirelessStartButton(enabled = !busy) {
+                status = 0
+                manual = false
+                code = ""
+            }
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    manual = !manual
+                    status = 0
+                    code = ""
+                },
+            ) {
+                Text(stringResource(R.string.km_wifi_more))
+                Icon(if (manual) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+            }
         }
     }
 
-    if (useWifi && Build.VERSION.SDK_INT >= 30) {
+    if (manual || Build.VERSION.SDK_INT < 30) {
+        HorizontalDivider()
+        val adbCommand = remember(sourceDir) {
+            "adb shell \"${ServicePolicy.serverStartCommand(sourceDir, ServiceMode.ADB)}\""
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = !busy,
+                onClick = dropUnlessResumed {
+                    val cm = context.getSystemService(ClipboardManager::class.java)
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("Kitsune ADB", adbCommand))
+                    Toast.makeText(context, R.string.km_service_command_copied, Toast.LENGTH_SHORT).show()
+                },
+            ) { Text(stringResource(R.string.km_service_copy_command)) }
+            if (Info.env.isActive) {
+                FilledTonalButton(
+                    enabled = !busy,
+                    onClick = dropUnlessResumed {
+                        if (busy || !Info.env.isActive) return@dropUnlessResumed
+                        val command = runCatching {
+                            ServicePolicy.serverStartCommand(sourceDir, ServiceMode.ROOT)
+                        }.getOrNull() ?: return@dropUnlessResumed
+                        busy = true
+                        status = 0
+                        startAttempt = SystemClock.elapsedRealtime()
+                        Shell.cmd(command).submit { result ->
+                            scope.launch {
+                                if (!result.isSuccess && !ServiceClient.state.value.running) {
+                                    busy = false
+                                    status = R.string.km_service_start_failed
+                                }
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.km_service_start_root)) }
+            }
+        }
+        if (!Info.env.isActive && Build.VERSION.SDK_INT < 30) {
+            Text(stringResource(R.string.km_service_no_root), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+
+    if (manual && Build.VERSION.SDK_INT >= 30) {
+        Text(stringResource(R.string.km_wifi_manual), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(BridgeR.string.km_pair_help), style = MaterialTheme.typography.bodyMedium)
         NumberField(pairingPort, BridgeR.string.km_pair_port, !busy, secret = false) { pairingPort = it }
         NumberField(code, BridgeR.string.km_code, !busy, secret = true) { code = it }
         FilledTonalButton(
-            enabled = !busy && portOrNull(pairingPort) != null && code.length == 6 && code.all { it in '0'..'9' },
+            enabled = !busy && portOrNull(pairingPort) != null && validPairingCode(code),
             onClick = {
                 val pPort = portOrNull(pairingPort) ?: return@FilledTonalButton
                 val input = code
@@ -297,6 +356,7 @@ private fun StoppedContent(running: Boolean) {
                 busy = true
                 status = 0
                 scope.launch {
+                    startAttempt = 0L
                     status = try {
                         withTimeout(15_000L) {
                             withContext(Dispatchers.IO) { WirelessService.pair(context, pPort, input) }
@@ -322,49 +382,12 @@ private fun StoppedContent(running: Boolean) {
             enabled = !busy && portOrNull(connectPort) != null,
             onClick = dropUnlessResumed { launchViaWifi() },
         ) { Text(stringResource(R.string.km_service_start_adb)) }
-
-        val adbCommand = remember(sourceDir) {
-            "adb shell \"${ServicePolicy.serverStartCommand(sourceDir, ServiceMode.ADB)}\""
-        }
-        OutlinedButton(
-            enabled = !busy,
-            onClick = dropUnlessResumed {
-                val cm = context.getSystemService(ClipboardManager::class.java)
-                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Kitsune ADB", adbCommand))
-                Toast.makeText(context, R.string.km_service_command_copied, Toast.LENGTH_SHORT).show()
-            },
-        ) { Text(stringResource(R.string.km_service_copy_command)) }
-    } else {
-        if (!Info.env.isActive) {
-            Text(stringResource(R.string.km_service_no_root), style = MaterialTheme.typography.bodyMedium)
-        }
-        FilledTonalButton(
-            enabled = !busy && Info.env.isActive,
-            onClick = dropUnlessResumed {
-                if (busy || !Info.env.isActive) return@dropUnlessResumed
-                val command = runCatching {
-                    ServicePolicy.serverStartCommand(sourceDir, ServiceMode.ROOT)
-                }.getOrNull() ?: return@dropUnlessResumed
-                busy = true
-                status = 0
-                startAttempt = SystemClock.elapsedRealtime()
-                Shell.cmd("$command").submit { result ->
-                    scope.launch {
-                        if (!result.isSuccess && !ServiceClient.state.value.running) {
-                            busy = false
-                            status = R.string.km_service_start_failed
-                        }
-                    }
-                }
-            },
-        ) { Text(stringResource(R.string.km_service_start_root)) }
-        Text(stringResource(R.string.km_service_no_root), style = MaterialTheme.typography.bodySmall)
     }
 
     if (busy) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(
-            stringResource(R.string.km_service_starting),
+            stringResource(if (startAttempt == 0L) R.string.km_wifi_pairing else R.string.km_service_starting),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -470,10 +493,12 @@ private fun RunningContent(state: dev.kitsunemask.bridge.service.ServiceUiState)
         }
     }
 
-    Text(stringResource(R.string.km_service_apps_title), style = MaterialTheme.typography.titleSmall)
     val grantedUids = state.grants.map { it.uid }.toSet()
     val available = (apps ?: emptyList()).filter { it.uid !in grantedUids }
-    if (available.isEmpty()) {
+    if (available.isNotEmpty()) {
+        Text(stringResource(R.string.km_service_apps_title), style = MaterialTheme.typography.titleSmall)
+    }
+    if (apps != null && available.isEmpty() && state.grants.isEmpty()) {
         Text(stringResource(R.string.km_service_apps_empty), style = MaterialTheme.typography.bodyMedium)
     }
     var pregrant by remember { mutableStateOf<ClientAppInfo?>(null) }
@@ -482,7 +507,7 @@ private fun RunningContent(state: dev.kitsunemask.bridge.service.ServiceUiState)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(app.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(app.pkg, style = MaterialTheme.typography.bodySmall)
+                    if (app.label != app.pkg) Text(app.pkg, style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.km_packages_uid, app.uid), style = MaterialTheme.typography.bodySmall)
                 }
                 FilledTonalButton(onClick = { pregrant = app }) {
@@ -510,7 +535,7 @@ private fun RunningContent(state: dev.kitsunemask.bridge.service.ServiceUiState)
 private fun GrantRow(grant: GrantView, now: Long, enabled: Boolean, onAction: (Int, Long) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(grant.label, style = MaterialTheme.typography.bodyLarge)
-        Text(grant.pkg, style = MaterialTheme.typography.bodySmall)
+        if (grant.label != grant.pkg) Text(grant.pkg, style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.km_packages_uid, grant.uid), style = MaterialTheme.typography.bodySmall)
         Text(
             stringResource(
@@ -640,7 +665,7 @@ private fun PermissionPromptDialog(prompt: PromptView, mode: ServiceMode) {
         deadline = prompt.deadline,
         body = {
             Text(prompt.label, style = MaterialTheme.typography.titleMedium)
-            Text(prompt.pkg)
+            if (prompt.label != prompt.pkg) Text(prompt.pkg)
             Text(stringResource(R.string.km_packages_uid, prompt.uid))
             Text(
                 stringResource(if (mode == ServiceMode.ROOT) R.string.km_service_prompt_scope_root else R.string.km_service_prompt_scope_adb),
@@ -667,7 +692,7 @@ private fun PreGrantDialog(app: ClientAppInfo, mode: ServiceMode, onDismiss: () 
         confirmContent = { onApprove(duration) },
         body = {
             Text(app.label, style = MaterialTheme.typography.titleMedium)
-            Text(app.pkg)
+            if (app.label != app.pkg) Text(app.pkg)
             Text(stringResource(R.string.km_packages_uid, app.uid))
             Text(
                 stringResource(if (mode == ServiceMode.ROOT) R.string.km_service_prompt_scope_root else R.string.km_service_prompt_scope_adb),

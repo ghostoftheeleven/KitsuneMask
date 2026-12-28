@@ -344,7 +344,7 @@ private fun SuLogCard(
         ) {
             Image(
                 painter = rememberDrawablePainter(icon),
-                contentDescription = log.appName,
+                contentDescription = null,
                 modifier = Modifier.size(40.dp)
             )
             Spacer(Modifier.width(16.dp))

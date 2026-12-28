@@ -24,6 +24,10 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 
 /** LibADB needs a software TLS client key. Persist only encrypted material in noBackupFilesDir. */
 internal object PairingKey {
+    private fun keyFile(context: Context) = AtomicFile(File(context.noBackupFilesDir, "local-debug-v2"))
+
+    fun exists(context: Context) = keyFile(context).baseFile.exists()
+
     private const val ALIAS = "kitsune.adb.local.wrap.v1"
     private const val STORE = "AndroidKeyStore"
     private const val CIPHER = "AES/GCM/NoPadding"
@@ -44,7 +48,7 @@ internal object PairingKey {
 
     @Synchronized
     fun load(context: Context, create: Boolean): KeyStore.PrivateKeyEntry {
-        val file = AtomicFile(File(context.noBackupFilesDir, "local-debug-v2"))
+        val file = keyFile(context)
         val factory = KeyFactory.getInstance("RSA")
         val key = wrappingKey(create)
         val cipher = Cipher.getInstance(CIPHER)

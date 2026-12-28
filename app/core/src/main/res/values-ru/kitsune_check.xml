@@ -1,6 +1,6 @@
 <resources>
     <string name="kitsune_check_title">Проверка ZIP-модуля</string>
-    <string name="kitsune_check_hint">Проверка структуры локального архива без root и установки. Она не подтверждает безопасность и совместимость модуля.</string>
+    <string name="kitsune_check_hint">Проверяем структуру без установки. Безопасность и совместимость модуля не гарантированы.</string>
     <string name="kitsune_check_pick">Выбрать ZIP</string>
     <string name="kitsune_check_standard">В корне найден module.prop. Папок старых расширений Kitsune не обнаружено.</string>
     <string name="kitsune_check_assets">На устройстве найдены папки для ресурсов Kitsune — %1$s.</string>

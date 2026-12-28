@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="km_updates_title">Updates</string>
     <string name="km_update_check">Check for updates</string>
+    <string name="km_update_check_short">Check</string>
+    <string name="km_update_releases_short">Releases</string>
     <string name="km_update_at_start">Check at startup</string>
-    <string name="km_update_checking">Checking GitHub Releases…</string>
-    <string name="km_update_current">You have the latest release.</string>
-    <string name="km_update_ahead">Your installed version is newer than the latest release.</string>
-    <string name="km_update_available">New manager version · %1$s</string>
-    <string name="km_update_size">Download APK · %1$s</string>
-    <string name="km_update_note">Only the manager will be updated. The Magisk service and boot image stay unchanged.</string>
-    <string name="km_update_progress">Downloading · %1$d%%</string>
-    <string name="km_update_verified">APK and signature verified</string>
+    <string name="km_update_checking">Checking for updates…</string>
+    <string name="km_update_current">Up to date</string>
+    <string name="km_update_ahead">Newer than the latest release</string>
+    <string name="km_update_available">%1$s available</string>
+    <string name="km_update_size">Download APK (%1$s)</string>
+    <string name="km_update_note">Only the manager will be updated.</string>
+    <string name="km_update_progress">Downloading %1$d%%</string>
+    <string name="km_update_verified">APK and signature verified for %1$s</string>
     <string name="km_update_verify">Verifying APK…</string>
-    <string name="km_update_install">Install update</string>
+    <string name="km_update_install">Install</string>
     <string name="km_update_limit">GitHub request limit reached. Try again later.</string>
     <string name="km_update_empty">No published Kitsune releases found.</string>
     <string name="km_update_network">Could not reach GitHub. Check your connection and try again.</string>

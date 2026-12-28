@@ -2,15 +2,12 @@
 <resources>
     <string name="km_packages_uid">UID приложения %1$d</string>
     <string name="km_service_title">Служба Shizuku</string>
-    <string name="km_service_summary">Доступ приложений к Shizuku API с правами ADB shell или root</string>
-    <string name="km_service_running">Служба запущена: %1$s</string>
+    <string name="km_service_running">Запущена · %1$s</string>
     <string name="km_service_mode_adb">ADB (оболочка)</string>
     <string name="km_service_mode_root">root (суперпользователь)</string>
-    <string name="km_service_uid_pid">UID процесса %1$d · PID %2$d</string>
-    <string name="km_service_intro">Права не связаны с Superuser. Разрешённые приложения могут вызывать системные службы, создавать UserService и запускать команды с правами службы, пока доступ не отозван, не истёк срок или служба не остановлена.</string>
-    <string name="km_service_tab_wifi">По Wi-Fi (ADB)</string>
-    <string name="km_service_tab_root">Через root (Magisk)</string>
-    <string name="km_service_connect_help">Порт подключения с главного экрана «Беспроводной отладки». При необходимости сначала выполните сопряжение выше. Службу ADB также можно запустить с компьютера:</string>
+    <string name="km_service_uid_pid">Процесс · UID %1$d · PID %2$d</string>
+    <string name="km_service_intro">Разрешённые приложения могут выполнять команды с правами службы. Этот доступ не связан с Superuser.</string>
+    <string name="km_service_connect_help">Порт подключения указан на основном экране беспроводной отладки.</string>
     <string name="km_service_start_adb">Запустить службу</string>
     <string name="km_service_start_root">Запустить через root</string>
     <string name="km_service_no_root">Для запуска через root нужны работающий Magisk и выданный Kitsune root.</string>
@@ -18,10 +15,10 @@
     <string name="km_service_command_copied">Команда скопирована</string>
     <string name="km_service_starting">Запуск службы…</string>
     <string name="km_service_start_failed">Служба не запустилась. Проверьте сопряжение и порт или выполните команду с компьютера.</string>
-    <string name="km_service_stop">Остановить службу</string>
+    <string name="km_service_stop">Остановить</string>
     <string name="km_service_grants_title">Список доступа (%1$d)</string>
     <string name="km_service_apps_title">Приложения с Shizuku API</string>
-    <string name="km_service_apps_empty">Приложений с запросом Shizuku API не найдено. Приложения могут запросить доступ после запуска службы.</string>
+    <string name="km_service_apps_empty">Совместимые приложения не найдены.</string>
     <string name="km_service_grant_forever">До отзыва</string>
     <string name="km_service_grant_5m">5 мин</string>
     <string name="km_service_grant_15m">15 мин</string>
@@ -40,4 +37,23 @@
     <string name="km_service_pregrant_confirm">Разрешить «%1$s» использовать Shizuku с правами %2$s?</string>
     <string name="km_service_channel">Запросы доступа службы</string>
     <string name="km_service_refresh">Обновить</string>
+    <string name="km_wifi_start">Запустить по Wi-Fi</string>
+    <string name="km_wifi_more">Ещё</string>
+    <string name="km_wifi_manual">Подключение вручную</string>
+    <string name="km_wifi_hint">Включите отладку по Wi-Fi и введите код сопряжения в уведомлении.</string>
+    <string name="km_pairing_channel">Сопряжение по Wi-Fi</string>
+    <string name="km_wifi_search">Включите «Беспроводную отладку» и выберите сопряжение по коду.</string>
+    <string name="km_wifi_enter">Не закрывая окно сопряжения, введите шесть цифр из настроек.</string>
+    <string name="km_wifi_reply">Ввести код</string>
+    <string name="km_wifi_code">Код сопряжения</string>
+    <string name="km_wifi_invalid">Введите все шесть цифр, включая нули в начале.</string>
+    <string name="km_wifi_pairing">Выполняется сопряжение…</string>
+    <string name="km_wifi_paired">Сопряжение выполнено. Если служба не запускается, выключите и снова включите отладку по Wi-Fi.</string>
+    <string name="km_wifi_started">Служба запущена</string>
+    <string name="km_wifi_retry">Не удалось выполнить сопряжение. Откройте окно с кодом ещё раз.</string>
+    <string name="km_wifi_timeout">Время поиска истекло. Проверьте Wi-Fi и повторите попытку или введите порты вручную.</string>
+    <string name="km_wifi_search_failed">Автопоиск недоступен. Нажмите «Ещё» и укажите порты вручную.</string>
+    <string name="km_wifi_notifications">Разрешите уведомления о сопряжении, чтобы ввести код прямо в настройках.</string>
+    <string name="km_wifi_permission">Для поиска беспроводной отладки разрешите доступ к устройствам поблизости.</string>
+    <string name="km_wifi_return">В параметрах разработчика включите беспроводную отладку. Если она уже включена, выключите её и включите снова.</string>
 </resources>

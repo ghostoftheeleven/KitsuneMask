@@ -1,6 +1,6 @@
 <resources>
     <string name="kitsune_check_title">Module ZIP check</string>
-    <string name="kitsune_check_hint">Check the folder layout of a local ZIP without root or installation. This check cannot confirm safety or compatibility.</string>
+    <string name="kitsune_check_hint">Checks the ZIP layout without installing it. Safety and compatibility are not verified.</string>
     <string name="kitsune_check_pick">Choose ZIP</string>
     <string name="kitsune_check_standard">Found module.prop at the top level. No legacy Kitsune folders detected.</string>
     <string name="kitsune_check_assets">Kitsune asset folders found on this device — %1$s.</string>

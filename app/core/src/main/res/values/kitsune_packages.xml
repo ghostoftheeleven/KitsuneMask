@@ -2,15 +2,12 @@
 <resources>
     <string name="km_packages_uid">UID %1$d</string>
     <string name="km_service_title">Shizuku service</string>
-    <string name="km_service_summary">Give apps Shizuku API access with ADB shell or root privileges</string>
-    <string name="km_service_running">Service running: %1$s</string>
+    <string name="km_service_running">Running · %1$s</string>
     <string name="km_service_mode_adb">ADB</string>
     <string name="km_service_mode_root">root</string>
-    <string name="km_service_uid_pid">Process UID %1$d · PID %2$d</string>
-    <string name="km_service_intro">Separate from Superuser. Allowed apps can call system services, create UserServices and run commands with the service privileges until revoked, expired or stopped.</string>
-    <string name="km_service_tab_wifi">Wi-Fi (ADB)</string>
-    <string name="km_service_tab_root">Root (Magisk)</string>
-    <string name="km_service_connect_help">Connection port from the main Wireless debugging screen. Pair above if needed. You can also start the ADB service from a computer:</string>
+    <string name="km_service_uid_pid">UID %1$d · PID %2$d</string>
+    <string name="km_service_intro">Allowed apps can run commands with service privileges. Access is separate from Superuser.</string>
+    <string name="km_service_connect_help">Use the connection port on the main Wireless debugging screen.</string>
     <string name="km_service_start_adb">Start service</string>
     <string name="km_service_start_root">Start with root</string>
     <string name="km_service_no_root">Root start requires active Magisk and root granted to Kitsune.</string>
@@ -18,10 +15,10 @@
     <string name="km_service_command_copied">Command copied</string>
     <string name="km_service_starting">Starting service…</string>
     <string name="km_service_start_failed">Service did not start. Check pairing and port, or run the command from a computer.</string>
-    <string name="km_service_stop">Stop service</string>
+    <string name="km_service_stop">Stop</string>
     <string name="km_service_grants_title">Access list (%1$d)</string>
     <string name="km_service_apps_title">Apps using Shizuku API</string>
-    <string name="km_service_apps_empty">No apps requesting Shizuku API found. Apps may still ask after the service starts.</string>
+    <string name="km_service_apps_empty">No compatible apps found.</string>
     <string name="km_service_grant_forever">Until revoked</string>
     <string name="km_service_grant_5m">5 min</string>
     <string name="km_service_grant_15m">15 min</string>
@@ -40,4 +37,23 @@
     <string name="km_service_pregrant_confirm">Allow %1$s to use Shizuku with %2$s privileges?</string>
     <string name="km_service_channel">Service access requests</string>
     <string name="km_service_refresh">Refresh</string>
+    <string name="km_wifi_start">Start via Wi-Fi</string>
+    <string name="km_wifi_more">More</string>
+    <string name="km_wifi_manual">Manual connection</string>
+    <string name="km_wifi_hint">Enable wireless debugging, then enter the pairing code in the notification.</string>
+    <string name="km_pairing_channel">Wireless pairing</string>
+    <string name="km_wifi_search">Turn on Wireless debugging and select Pair device with pairing code.</string>
+    <string name="km_wifi_enter">Enter the six digits shown in Settings without closing the pairing dialog.</string>
+    <string name="km_wifi_reply">Enter code</string>
+    <string name="km_wifi_code">Pairing code</string>
+    <string name="km_wifi_invalid">Enter all six digits, including any leading zero.</string>
+    <string name="km_wifi_pairing">Pairing…</string>
+    <string name="km_wifi_paired">Paired. If the service does not start, toggle wireless debugging off and on.</string>
+    <string name="km_wifi_started">Service is running</string>
+    <string name="km_wifi_retry">Pairing failed. Reopen the pairing dialog for a new code.</string>
+    <string name="km_wifi_timeout">Search timed out. Check Wi-Fi and try again or enter the ports manually.</string>
+    <string name="km_wifi_search_failed">Automatic discovery is unavailable. Tap More to enter the ports manually.</string>
+    <string name="km_wifi_notifications">Allow wireless pairing notifications to enter the code without leaving Settings.</string>
+    <string name="km_wifi_permission">Allow Nearby devices to find wireless debugging on this device.</string>
+    <string name="km_wifi_return">Open Developer options and turn on wireless debugging. If it is already on, toggle it off and on again.</string>
 </resources>
