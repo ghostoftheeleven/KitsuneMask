@@ -63,7 +63,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.topjohnwu.magisk.R
 import com.topjohnwu.magisk.arch.VMFactory
 import com.topjohnwu.magisk.core.Info
-import com.topjohnwu.magisk.core.model.module.LocalModule
 import com.topjohnwu.magisk.ui.home.HomeScreen
 import com.topjohnwu.magisk.ui.home.HomeViewModel
 import com.topjohnwu.magisk.ui.home.ShizukuScreen
@@ -92,11 +91,10 @@ enum class Tab(val titleRes: Int, val iconRes: Int) {
     SETTINGS(CoreR.string.settings, R.drawable.ic_settings);
 }
 
-internal fun mainTabs(shizuku: Boolean, modules: Boolean, superuser: Boolean) =
+internal fun mainTabs(shizuku: Boolean, superuser: Boolean) =
     Tab.entries.filter { tab ->
         when (tab) {
             Tab.SHIZUKU -> shizuku
-            Tab.MODULES -> modules
             Tab.SUPERUSER -> superuser
             else -> true
         }
@@ -113,7 +111,7 @@ fun MainScreen(
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val visibleTabs = remember {
-        mainTabs(shizukuAvailable, Info.env.isActive && LocalModule.loaded(), Info.showSuperUser)
+        mainTabs(shizukuAvailable, Info.showSuperUser)
     }
     val initialPage = visibleTabs.indexOf(Tab.entries[initialTab]).coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { visibleTabs.size })
@@ -162,7 +160,7 @@ fun MainScreen(
     val isBar = navType == NavigationSuiteType.ShortNavigationBarCompact ||
         navType == NavigationSuiteType.ShortNavigationBarMedium
     val iconsOnly = isBar && LocalWindowInfo.current.containerDpSize.width <
-        76.dp * visibleTabs.size * LocalDensity.current.fontScale
+        70.dp * visibleTabs.size * LocalDensity.current.fontScale
     val showFab = (isModulesTab && moduleFabAction != null) || (isSuperuserTab && superuserFabAction != null)
     val hasFabTab = Tab.MODULES in visibleTabs || Tab.SUPERUSER in visibleTabs
 
@@ -186,7 +184,7 @@ fun MainScreen(
                             else Modifier
                         )
                         .focusProperties {
-                            if (isBar && ((isModulesTab && isModulesItem) || (isSuperuserTab && isSuperuserItem))) {
+                            if (isBar && showFab && ((isModulesTab && isModulesItem) || (isSuperuserTab && isSuperuserItem))) {
                                 up = fabFocusRequester
                             }
                         },
@@ -197,7 +195,13 @@ fun MainScreen(
                         )
                     },
                     label = if (iconsOnly) null else ({
-                        Text(stringResource(tab.titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            stringResource(tab.titleRes),
+                            style = if (isBar && visibleTabs.size >= 5) MaterialTheme.typography.labelSmall
+                                else MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }),
                 )
             }
@@ -243,7 +247,8 @@ fun MainScreen(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(
-                                if (isModulesTab) CoreR.string.module_action_install_external
+                                if (isModulesTab && !Info.env.isActive) CoreR.string.km_modules_pick_zip
+                                else if (isModulesTab) CoreR.string.module_action_install_external
                                 else CoreR.string.superuser_grant
                             ),
                             modifier = Modifier.size(28.dp),
@@ -286,7 +291,7 @@ fun MainScreen(
                                 cancelFocusChange()
                             }
                         }
-                        if (isBar && (tab == Tab.MODULES || tab == Tab.SUPERUSER)) {
+                        if (isBar && showFab && (tab == Tab.MODULES || tab == Tab.SUPERUSER)) {
                             down = fabFocusRequester
                         }
                     }

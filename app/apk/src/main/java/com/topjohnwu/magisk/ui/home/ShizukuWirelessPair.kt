@@ -67,14 +67,19 @@ internal val WirelessFailure.message: Int get() = when (this) {
     WirelessFailure.CONFIRMATION -> R.string.km_wifi_not_confirmed
 }
 
+internal fun Context.canShowPairNotifications(): Boolean {
+    val manager = getSystemService(NotificationManager::class.java)
+    return manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 30 ||
+        manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+}
+
 @RequiresApi(30)
 internal fun Context.pairNotificationsEnabled(): Boolean {
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(
         NotificationChannel(CHANNEL, getString(R.string.km_pairing_channel), NotificationManager.IMPORTANCE_HIGH)
     )
-    return manager.areNotificationsEnabled() &&
-        manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    return canShowPairNotifications()
 }
 
 /** Runs only during a visible, user-initiated launch or pairing attempt. */
@@ -89,11 +94,12 @@ internal class ShizukuWirelessPair : BaseService() {
         private fun preferences(context: Context) =
             context.applicationContext.getSharedPreferences("wireless_launch", Context.MODE_PRIVATE)
 
+        fun savedFailure(context: Context) =
+            WirelessFailure.restore(preferences(context).getString(LAST_FAILURE, null))
+
         @MainThread
         fun lastFailure(context: Context): StateFlow<WirelessFailure?> {
-            return failure ?: MutableStateFlow(
-                WirelessFailure.restore(preferences(context).getString(LAST_FAILURE, null))
-            ).also { failure = it }
+            return failure ?: MutableStateFlow(savedFailure(context)).also { failure = it }
         }
 
         @MainThread
@@ -170,9 +176,11 @@ internal class ShizukuWirelessPair : BaseService() {
             finish(started = true)
         }
         if (finished) return
+        LastDiscovery.state = DiscoveryState.SEARCHING
         discovery = WirelessDiscovery(
             this,
             onPort = { endpoint, port ->
+                if (port != null) LastDiscovery.state = DiscoveryState.FOUND
                 session?.discovered(endpoint, port)
                 advance()
             },
@@ -314,6 +322,11 @@ internal class ShizukuWirelessPair : BaseService() {
         finished = true
         session = null
         discovery?.close()
+        if (issue == WirelessFailure.DISCOVERY) {
+            LastDiscovery.state = DiscoveryState.FAILED
+        } else if (LastDiscovery.state == DiscoveryState.SEARCHING) {
+            LastDiscovery.state = if (issue == null) DiscoveryState.IDLE else DiscoveryState.TIMEOUT
+        }
         scope.cancel()
         if (issue != null || started) recordFailure(this, issue)
         status.value = null

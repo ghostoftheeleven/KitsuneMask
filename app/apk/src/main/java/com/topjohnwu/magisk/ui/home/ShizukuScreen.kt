@@ -1,6 +1,9 @@
 package com.topjohnwu.magisk.ui.home
 
+import android.content.Context
+import android.os.Build
 import android.os.SystemClock
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,15 +19,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -59,19 +69,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import com.topjohnwu.magisk.core.BuildConfig
+import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.model.su.GrantConfirmation
+import com.topjohnwu.magisk.ui.component.AppIcon
 import dev.kitsunemask.bridge.service.GrantView
+import dev.kitsunemask.bridge.service.PermissionEvent
 import dev.kitsunemask.bridge.service.ServiceClient
+import dev.kitsunemask.bridge.service.ServiceMode
 import dev.kitsunemask.bridge.service.ServicePolicy
 import dev.kitsunemask.bridge.service.ServiceUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.topjohnwu.magisk.R as AppR
 
 internal enum class AccessFilter(val title: Int) {
@@ -80,7 +99,13 @@ internal enum class AccessFilter(val title: Int) {
     OTHER(R.string.km_shizuku_other),
 }
 
-internal data class ClientAccess(val app: ClientAppInfo, val grant: GrantView?) {
+internal enum class ClientSort(val title: Int) {
+    NAME(R.string.km6_shz_sort_name),
+    ACCESS(R.string.km6_shz_sort_access),
+    RECENT(R.string.km6_shz_sort_recent),
+}
+
+internal data class ClientAccess(val app: ClientAppInfo, val grant: GrantView?, val activity: Long = 0L) {
     val allowed get() = grant != null && !grant.denied
 
     fun matches(query: String, filter: AccessFilter): Boolean {
@@ -91,14 +116,28 @@ internal data class ClientAccess(val app: ClientAppInfo, val grant: GrantView?) 
 }
 
 // Keep revocation available even if Android no longer lists an app as a client.
-internal fun clientAccess(apps: List<ClientAppInfo>, grants: List<GrantView>): List<ClientAccess> {
+internal fun clientAccess(
+    apps: List<ClientAppInfo>,
+    grants: List<GrantView>,
+    order: ClientSort = ClientSort.ACCESS,
+    events: List<PermissionEvent> = emptyList(),
+): List<ClientAccess> {
     val approved = grants.associateBy { it.uid to it.pkg }
     val clients = apps.associateByTo(linkedMapOf()) { it.uid to it.pkg }
     for ((id, grant) in approved) {
         clients.putIfAbsent(id, ClientAppInfo(grant.pkg, grant.label, grant.uid))
     }
-    return clients.map { (id, app) -> ClientAccess(app, approved[id]) }
-        .sortedWith(compareByDescending<ClientAccess> { it.allowed }.thenBy { it.app.label.lowercase() })
+    val recent = events.groupBy { it.pkg }.mapValues { (_, rows) -> rows.maxOf { it.time } }
+    val byName = compareBy<ClientAccess> { it.app.label.lowercase() }.thenBy { it.app.pkg }
+    val comparator = when (order) {
+        ClientSort.NAME -> byName
+        ClientSort.ACCESS -> compareByDescending<ClientAccess> { it.allowed }.then(byName)
+        ClientSort.RECENT -> compareByDescending<ClientAccess> { it.activity }.then(byName)
+    }
+    return clients.map { (id, app) ->
+        val grant = approved[id]
+        ClientAccess(app, grant, maxOf(grant?.lastActiveAt ?: 0L, recent[app.pkg] ?: 0L))
+    }.sortedWith(comparator)
 }
 
 @Composable
@@ -147,10 +186,39 @@ internal fun ShizukuSummary(onClick: () -> Unit) {
 @Composable
 internal fun ShizukuScreen() {
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    var diagnostics by remember { mutableStateOf(false) }
+    var openedFromTile by remember { mutableLongStateOf(0L) }
+    val context = LocalContext.current
+    val state by ServiceClient.state.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val tile by ShizukuTileService.clicks.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
+    LaunchedEffect(tile, lifecycle) {
+        val request = tile ?: return@LaunchedEffect
+        lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+        if (!ShizukuTileService.take(request)) return@LaunchedEffect
+        diagnostics = false
+        selected = 0
+        openedFromTile = request.time
+        if (Build.VERSION.SDK_INT >= 30 && request.shouldStart(
+                SystemClock.elapsedRealtime(), ServiceClient.state.value.running, context.canReconnect()
+            )
+        ) {
+            context.reconnectSaved()
+        }
+    }
+    if (diagnostics && state.prompts.isEmpty()) ShizukuDiagnosticsDialog { diagnostics = false }
+
     Scaffold(
         topBar = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                TopAppBar(title = { Text(stringResource(R.string.km_shizuku_tab)) })
+                TopAppBar(
+                    title = { Text(stringResource(R.string.km_shizuku_tab)) },
+                    actions = {
+                        IconButton(onClick = { diagnostics = true }) {
+                            Icon(Icons.Default.Info, stringResource(R.string.km6_shz_diagnostics))
+                        }
+                    },
+                )
                 PrimaryTabRow(selected, Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
                     listOf(R.string.km_shizuku_service, R.string.km_shizuku_history).forEachIndexed { index, label ->
                         Tab(selected == index, onClick = { selected = index }, text = { Text(stringResource(label)) })
@@ -161,24 +229,60 @@ internal fun ShizukuScreen() {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
             val content = Modifier.widthIn(max = 840.dp).fillMaxSize()
-            if (selected == 0) ServicePanel(content) else ShizukuHistory(content)
+            if (selected == 0) ServicePanel(content, openedFromTile) else ShizukuHistory(content)
+        }
+    }
+}
+
+private enum class ConfirmAction { STOP, RESTART }
+
+internal fun restartAvailable(mode: ServiceMode?, rootActive: Boolean, canReconnect: Boolean) = when (mode) {
+    ServiceMode.ROOT -> rootActive
+    ServiceMode.ADB -> canReconnect
+    null -> false
+}
+
+private fun Context.canRestart(mode: ServiceMode) =
+    restartAvailable(mode, Info.env.isActive, mode == ServiceMode.ADB && canReconnect())
+
+private suspend fun Context.restartService(mode: ServiceMode, pid: Int, resumed: () -> Boolean): Boolean {
+    if (!canRestart(mode) || !ServiceClient.stopService(pid)) return false
+    // The stop transaction only acknowledges the request. Wait for disconnection
+    // and never replace a newer instance or switch to a different privilege mode.
+    val stopped = withTimeoutOrNull(5_000L) {
+        ServiceClient.state.first { !it.running || it.serverPid != pid }
+    } ?: return false
+    if (stopped.running || !resumed() || !canRestart(mode)) return false
+    return when (mode) {
+        ServiceMode.ADB -> Build.VERSION.SDK_INT >= 30 && reconnectSaved()
+        ServiceMode.ROOT -> {
+            if (!startRootService(this)) return false
+            val current = withTimeoutOrNull(20_000L) { ServiceClient.state.first { it.running } }
+            current?.mode == mode && !current.needsRestart(BuildConfig.MANAGER_VERSION_CODE)
         }
     }
 }
 
 @Composable
-private fun ServicePanel(modifier: Modifier) {
+private fun ServicePanel(modifier: Modifier, openedFromTile: Long) {
     val context = LocalContext.current
     val state by ServiceClient.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val history by ServiceClient.historyState.collectAsStateWithLifecycle()
+    val list = rememberLazyListState()
+    var order by rememberSaveable { mutableStateOf(ClientSort.ACCESS) }
     var tick by remember { mutableIntStateOf(0) }
     var apps by remember { mutableStateOf<List<ClientAppInfo>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(AccessFilter.ALL) }
     var busy by remember { mutableStateOf(false) }
     var pregrant by remember(state.serverPid) { mutableStateOf<ClientAppInfo?>(null) }
-    var stop by remember(state.serverPid) { mutableStateOf(false) }
+    var confirmation by remember(state.serverPid) { mutableStateOf<ConfirmAction?>(null) }
 
+    LaunchedEffect(openedFromTile) {
+        if (openedFromTile > 0L) list.scrollToItem(0)
+    }
     LifecycleResumeEffect(context) {
         tick++
         onPauseOrDispose {}
@@ -188,11 +292,13 @@ private fun ServicePanel(modifier: Modifier) {
     }
     LaunchedEffect(state.prompts.isNotEmpty()) {
         if (state.prompts.isNotEmpty()) {
-            stop = false
+            confirmation = null
             pregrant = null
         }
     }
-    val clients = remember(apps, state.grants) { clientAccess(apps.orEmpty(), state.grants) }
+    val clients = remember(apps, state.grants, order, history.events) {
+        clientAccess(apps.orEmpty(), state.grants, order, history.events)
+    }
     val activeFilter = if (state.running) filter else AccessFilter.ALL
     val visible = remember(clients, query, activeFilter) { clients.filter { it.matches(query, activeFilter) } }
 
@@ -213,6 +319,7 @@ private fun ServicePanel(modifier: Modifier) {
     val enabled = state.running && !busy && state.prompts.isEmpty()
     LazyColumn(
         modifier,
+        state = list,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -225,28 +332,36 @@ private fun ServicePanel(modifier: Modifier) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         StatusIcon(state.running)
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(statusText(state), style = MaterialTheme.typography.titleMedium)
                             if (mode != null && state.running) {
                                 Text(stringResource(R.string.km_service_uid_pid, mode.uid, pid),
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                        if (state.running) {
+                            IconButton(enabled = enabled, onClick = dropUnlessResumed {
+                                perform {
+                                    tick++
+                                    ServiceClient.pushBinderNow()
+                                }
+                            }) { Icon(Icons.Default.Refresh, stringResource(R.string.km_service_refresh)) }
+                        }
                     }
-                    if (!state.running) {
+                    if (busy) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else if (!state.running) {
                         StoppedContent()
                     } else {
+                        if (state.needsRestart(BuildConfig.MANAGER_VERSION_CODE)) {
+                            Text(stringResource(R.string.km6_shz_version_mismatch),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(
-                                enabled = enabled,
-                                onClick = dropUnlessResumed {
-                                    perform {
-                                        tick++
-                                        ServiceClient.pushBinderNow()
-                                    }
-                                },
-                            ) { Text(stringResource(R.string.km_service_refresh)) }
-                            OutlinedButton(enabled = enabled, onClick = { stop = true }) {
+                            FilledTonalButton(enabled = enabled, onClick = { confirmation = ConfirmAction.RESTART }) {
+                                Text(stringResource(R.string.km6_shz_restart))
+                            }
+                            OutlinedButton(enabled = enabled, onClick = { confirmation = ConfirmAction.STOP }) {
                                 Text(stringResource(R.string.km_service_stop))
                             }
                         }
@@ -256,7 +371,11 @@ private fun ServicePanel(modifier: Modifier) {
         }
         item("filters") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.km_shizuku_apps), style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.km_shizuku_apps), Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium)
+                    if (clients.size > 1) SortMenu(order) { order = it }
+                }
                 if (apps == null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 } else if (clients.isEmpty()) {
@@ -297,25 +416,46 @@ private fun ServicePanel(modifier: Modifier) {
         }
         items(visible, key = { "${it.app.uid}/${it.app.pkg}" }) { entry ->
             val app = entry.app
-            AccessRow(entry, state.running, enabled, { pregrant = app }) {
+            AccessRow(entry, state.running, enabled, order == ClientSort.RECENT, { pregrant = app }) {
                 perform { ServiceClient.setGrant(app.uid, app.pkg, ServicePolicy.GRANT_REVOKE, 0L, pid) }
             }
         }
     }
     if (enabled && mode != null) {
-        if (stop) {
+        confirmation?.let { action ->
+            val restart = action == ConfirmAction.RESTART
+            val available = !restart || context.canRestart(mode)
+            val text = when {
+                !restart -> R.string.km_shizuku_stop_body
+                !available && mode == ServiceMode.ROOT -> R.string.km6_shz_root_missing
+                !available -> R.string.km6_shz_pair_missing
+                mode == ServiceMode.ROOT -> R.string.km6_shz_restart_root
+                else -> R.string.km6_shz_restart_wireless
+            }
+            val title = if (restart) R.string.km6_shz_restart_title else R.string.km_shizuku_stop_title
             AlertDialog(
-                onDismissRequest = { stop = false },
-                title = { Text(stringResource(R.string.km_shizuku_stop_title)) },
-                text = { Text(stringResource(R.string.km_shizuku_stop_body)) },
+                onDismissRequest = { confirmation = null },
+                title = { Text(stringResource(title)) },
+                text = { Text(stringResource(text)) },
                 dismissButton = {
-                    TextButton(onClick = { stop = false }) { Text(stringResource(android.R.string.cancel)) }
+                    if (available) {
+                        TextButton(onClick = { confirmation = null }) { Text(stringResource(android.R.string.cancel)) }
+                    }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        stop = false
-                        perform { ServiceClient.stopService() }
-                    }) { Text(stringResource(R.string.km_service_stop)) }
+                    val label = when {
+                        !available -> android.R.string.ok
+                        restart -> R.string.km6_shz_restart
+                        else -> R.string.km_service_stop
+                    }
+                    TextButton(onClick = dropUnlessResumed {
+                        confirmation = null
+                        if (available) perform {
+                            if (restart) {
+                                context.restartService(mode, pid) { lifecycle.currentState == Lifecycle.State.RESUMED }
+                            } else ServiceClient.stopService(pid)
+                        }
+                    }) { Text(stringResource(label)) }
                 },
             )
         }
@@ -331,12 +471,52 @@ private fun ServicePanel(modifier: Modifier) {
 }
 
 @Composable
-private fun AccessRow(entry: ClientAccess, running: Boolean, enabled: Boolean, allow: () -> Unit, revoke: () -> Unit) {
+private fun SortMenu(order: ClientSort, change: (ClientSort) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.AutoMirrored.Filled.Sort,
+                stringResource(R.string.km6_shz_sort, stringResource(order.title)))
+        }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            ClientSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.title)) },
+                    trailingIcon = { if (option == order) Icon(Icons.Default.Check, null) },
+                    onClick = {
+                        change(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessRow(
+    entry: ClientAccess,
+    running: Boolean,
+    enabled: Boolean,
+    recent: Boolean,
+    allow: () -> Unit,
+    revoke: () -> Unit,
+) {
     val (app, grant) = entry
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(app.label, style = MaterialTheme.typography.titleMedium)
-            if (app.pkg != app.label) Text(app.pkg, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppIcon(app.pkg, Modifier.size(40.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(app.label, style = MaterialTheme.typography.titleMedium)
+                    if (app.pkg != app.label) Text(app.pkg, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (recent && entry.activity > 0L) {
+                val time = DateUtils.formatDateTime(LocalContext.current, entry.activity,
+                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
+                Text(stringResource(R.string.km6_shz_activity, time), style = MaterialTheme.typography.bodySmall)
+            }
             if (grant != null) {
                 val status = when {
                     grant.denied -> stringResource(R.string.km_service_denied_state)

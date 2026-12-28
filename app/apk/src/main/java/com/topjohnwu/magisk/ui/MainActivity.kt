@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,9 +51,13 @@ import com.topjohnwu.magisk.ui.deny.DenyListViewModel
 import com.topjohnwu.magisk.ui.flash.FlashScreen
 import com.topjohnwu.magisk.ui.flash.FlashUtils
 import com.topjohnwu.magisk.ui.flash.FlashViewModel
+import com.topjohnwu.magisk.ui.home.ManagerUpdateMonitor
 import com.topjohnwu.magisk.ui.home.PromptTarget
 import com.topjohnwu.magisk.ui.home.ShizukuPrompts
 import com.topjohnwu.magisk.ui.home.shizukuAvailable
+import com.topjohnwu.magisk.ui.module.ModulePreviewDialog
+import com.topjohnwu.magisk.ui.settings.BackupScreen
+import com.topjohnwu.magisk.ui.settings.DiagnosticsScreen
 import com.topjohnwu.magisk.ui.module.ActionScreen
 import com.topjohnwu.magisk.ui.module.ActionViewModel
 import com.topjohnwu.magisk.ui.navigation.LocalNavigator
@@ -127,16 +132,18 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
         val initialTab = getRequestedTab(intent) ?: Tab.HOME.ordinal
         promptRequest.value = requestedPrompt(intent)
 
+        ManagerUpdateMonitor.start(this)
         setContent {
             MagiskTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val navigator = rememberNavigator(Route.Main)
                     val requestedTab by tabRequest.collectAsStateWithLifecycle()
                     LaunchedEffect(requestedTab) {
-                        if (requestedTab == Tab.SHIZUKU.ordinal) {
+                        if (requestedTab != null) {
                             // Never interrupt a running installation or module action.
                             while (navigator.current().let {
-                                it is Route.SuperuserDetail || it == Route.SuperuserGrant || it == Route.DenyList
+                                it is Route.SuperuserDetail || it == Route.SuperuserGrant || it == Route.DenyList ||
+                                    it == Route.Backup || it == Route.Diagnostics
                             }) {
                                 if (!navigator.pop()) break
                             }
@@ -177,6 +184,8 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
                                         superuserViewModel = superuserVm,
                                     )
                                 }
+                                entry<Route.Backup> { BackupScreen { navigator.pop() } }
+                                entry<Route.Diagnostics> { DiagnosticsScreen { navigator.pop() } }
                                 entry<Route.DenyList> { _ ->
                                     val vm: DenyListViewModel = viewModel(factory = VMFactory)
                                     LaunchedEffect(Unit) { vm.startLoading() }
@@ -261,6 +270,17 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
         val context = LocalContext.current
         val resources = LocalResources.current
         val intentVersion by intentState.collectAsStateWithLifecycle()
+        var pendingZip by rememberSaveable { mutableStateOf<Uri?>(null) }
+        pendingZip?.let { uri ->
+            ModulePreviewDialog(
+                uri,
+                onDismiss = { pendingZip = null },
+                onInstall = { checked ->
+                    pendingZip = null
+                    navigator.push(Route.Flash(Const.Value.FLASH_ZIP, checked.toString()))
+                },
+            )
+        }
 
         LaunchedEffect(intentVersion) {
             val currentIntent = intent ?: return@LaunchedEffect
@@ -275,6 +295,8 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
                     } else if (FlashUtils.isTrusted(currentIntent)) {
                         // Sent by our own module download, which the user already chose to install
                         Route.Flash(action, uriString)
+                    } else if (uriString.toUri().scheme != "content") {
+                        null
                     } else {
                         val uri = uriString.toUri()
                         val name = queryDisplayName(context, uri)?.sanitizeDisplayName()?.ifEmpty { null }
@@ -284,7 +306,7 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
                         val authority = uri.authority?.sanitizeDisplayName()?.ifEmpty { null }
                         val displayName = authority?.let { "$name ($it)" } ?: name
 
-                        // This confirmation is the only safeguard, so don't let other apps draw over it
+                        // Protect the external source confirmation from overlays.
                         setHideOverlayWindows(true)
                         val result = try {
                             confirmDialog.awaitConfirm(
@@ -305,7 +327,7 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
             // Only consume the intent once the request is resolved. If a configuration change
             // cancels this effect while the confirmation is showing, the new Activity replays it.
             currentIntent.action = null
-            route?.let { navigator.push(it) }
+            route?.additionalData?.let { pendingZip = it.toUri() }
         }
     }
 

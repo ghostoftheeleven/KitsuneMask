@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_modules_pick_zip">Choose ZIP</string>
+    <string name="km_modules_installed">Installed</string>
+    <string name="km_modules_analyze">Check ZIP</string>
+    <string name="km_modules_history">History</string>
+    <string name="km_modules_empty_title">Inspect a module</string>
+    <string name="km_modules_hint">Choose an archive to see its author, version, contents and compatibility warnings. Checking the ZIP does not run module scripts.</string>
+    <string name="km_modules_unavailable">Installing and checking for conflicts with installed modules requires active Magisk.</string>
+    <string name="km_modules_warning">Only install modules you trust. The installer can run code with root privileges. This check cannot guarantee safety or compatibility.</string>
+    <string name="km_modules_preview">Module preview</string>
+    <string name="km_modules_preview_again">The preview has expired. Choose the ZIP again.</string>
+    <string name="km_modules_download_preview">Download and inspect</string>
+    <string name="km_modules_author">By %1$s</string>
+    <string name="km_modules_version">Version %1$s</string>
+    <string name="km_modules_bad_prop">Cannot read a valid module ID from module.prop. The file must be 64 KiB or less.</string>
+    <string name="km_modules_newer">Update · %1$s → %2$s</string>
+    <string name="km_modules_same">Reinstall · %1$s → %2$s</string>
+    <string name="km_modules_older">Older version · %1$s → %2$s</string>
+    <string name="km_modules_unknown">Version codes unavailable · %1$s → %2$s</string>
+    <string name="km_modules_scripts">Contains installation or service scripts.</string>
+    <string name="km_modules_abi">No Zygisk library matches the device architecture.</string>
+    <string name="km_modules_zygisk">This module includes Zygisk libraries. Zygisk is currently disabled.</string>
+    <string name="km_modules_conflicts">Possible conflicts due to matching files or IDs (%1$d) · %2$s</string>
+    <string name="km_modules_partial">Some installed files could not be compared.</string>
+    <string name="km_modules_disable">Disable all</string>
+    <string name="km_modules_disable_title">Disable all enabled modules (%1$d)?</string>
+    <string name="km_modules_disable_note">Changes take effect on the next reboot. You can enable individual modules again at any time.</string>
+    <string name="km_modules_disabled">Modules disabled. Reboot to apply changes.</string>
+    <string name="km_modules_change_failed">Not all changes were applied. Check the module list.</string>
+    <string name="km_modules_history_failed">Could not read or save module history.</string>
+    <string name="km_modules_history_limit">The last %1$d module operations are stored on this device.</string>
+    <string name="km_modules_history_empty">No module operations yet.</string>
+    <string name="km_modules_clear">Clear history</string>
+    <string name="km_modules_clear_title">Clear module history?</string>
+    <string name="km_modules_clear_note">The records will be deleted permanently. Installed modules will remain unchanged.</string>
+    <string name="km_modules_op_install">Installation</string>
+    <string name="km_modules_op_update">Version replacement</string>
+    <string name="km_modules_op_remove">Scheduled removal</string>
+    <string name="km_modules_op_restore">Removal cancellation</string>
+    <string name="km_modules_op_disable">Disable all modules</string>
+    <string name="km_modules_op_failed">%1$s · Failed or incomplete</string>
+</resources>

@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R
+import com.topjohnwu.magisk.core.ktx.await
 import com.topjohnwu.magisk.core.model.su.GrantConfirmation
 import com.topjohnwu.superuser.Shell
 import dev.kitsunemask.bridge.WirelessService
@@ -187,6 +188,20 @@ internal fun ShizukuPrompts(target: PromptTarget?, onConsumed: (PromptTarget) ->
     }
 }
 
+// The user chose root in the service panel or explicitly confirmed a
+// same-mode restart. Never use this path as a fallback for wireless pairing.
+internal suspend fun startRootService(context: Context): Boolean {
+    if (!Info.env.isActive || ServiceClient.state.value.running) return false
+    return try {
+        val command = ServicePolicy.serverStartCommand(context.applicationInfo.sourceDir, ServiceMode.ROOT)
+        Shell.cmd(command).await().isSuccess
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+}
+
 @SuppressLint("LogNotTimber")
 @Composable
 internal fun StoppedContent() {
@@ -295,18 +310,13 @@ internal fun StoppedContent() {
                     enabled = !busy,
                     onClick = dropUnlessResumed {
                         if (busy || !Info.env.isActive) return@dropUnlessResumed
-                        val command = runCatching {
-                            ServicePolicy.serverStartCommand(sourceDir, ServiceMode.ROOT)
-                        }.getOrNull() ?: return@dropUnlessResumed
                         busy = true
                         status = 0
                         startAttempt = SystemClock.elapsedRealtime()
-                        Shell.cmd(command).submit { result ->
-                            scope.launch {
-                                if (!result.isSuccess && !ServiceClient.state.value.running) {
-                                    busy = false
-                                    status = R.string.km_service_start_failed
-                                }
+                        scope.launch {
+                            if (!startRootService(context) && !ServiceClient.state.value.running) {
+                                busy = false
+                                status = R.string.km_service_start_failed
                             }
                         }
                     },

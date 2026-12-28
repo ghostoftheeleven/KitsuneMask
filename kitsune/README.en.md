@@ -16,22 +16,26 @@
 
 <p align="center">
   <img src="images/front-en.png" width="32%" alt="Shizuku section in Kitsune Mask">
-  <img src="images/theme-en.png" width="32%" alt="Color mode picker in the dark theme">
-  <img src="images/zip-en.png" width="32%" alt="Module ZIP inspection result before installation">
+  <img src="images/theme-en.png" width="32%" alt="Kitsune settings backup">
+  <img src="images/zip-en.png" width="32%" alt="Module ZIP preview before installation">
 </p>
 
 ## Features
 
-- **[Shizuku](PACKAGES.md).** Start the service through ADB without root or through Magisk with root. Grant or revoke access under **Service** and review requests and decisions under **History**.
-- **Logs.** Search the log and save matching entries to a file. Without Magisk, you see entries from the current Kitsune process. Clearing them hides them in Kitsune and leaves the Android system log intact.
-- **Superuser.** Grant root access for a few minutes or until you revoke it. Protect approval with your screen lock or biometrics.
-- **[Modules](STATUS.md#совместимость-модулей).** Inspect the ZIP layout before installing a module. Kitsune recognizes legacy resources under `root/`. A valid layout does not guarantee that a module is safe.
+| Section | What you can do |
+|---|---|
+| **Home** | Check the manager and Magisk versions, read **What’s new**, or tap **Device** to open diagnostics. |
+| **[Shizuku](PACKAGES.md)** | Start the service through ADB or Magisk, sort apps by recent activity, grant or revoke access and review decisions. |
+| **[Modules](STATUS.md#совместимость-модулей)** | Preview a ZIP without root. With Magisk running, compare versions, check for possible conflicts, install a module or disable all modules. |
+| **Superuser** | Grant root access for a few minutes or until you revoke it. Protect approval with your screen lock or biometrics. |
+| **Logs** | Search and save matching entries. Without Magisk, you see entries from the Kitsune process. Clearing them in Kitsune leaves the Android system log intact. |
+| **Settings** | Back up preferences, save a diagnostic report and configure [update notifications](UPDATES.md). |
 
 ## Getting started
 
 1. Create an Android Virtual Device (AVD) and back it up before making changes. The manager supports Android 7 and later.
 2. Choose a build from [Releases](https://github.com/ghostoftheeleven/KitsuneMask/releases). Download its APK and `SHA256SUMS`, then [verify the APK](#verify-the-apk).
-3. Install the APK on the emulator. Shizuku can run through ADB on the stock image. For root and modules, prepare a [separate ramdisk with Magisk](AVD.md#установка-в-чистый-avd).
+3. Install the APK on the emulator. Shizuku can run through ADB on the stock image. For root access and module installation, prepare a [separate ramdisk with Magisk](AVD.md#установка-в-чистый-avd).
 
 <details>
 <summary><strong>Start Shizuku over Wi-Fi</strong></summary>
@@ -44,6 +48,26 @@ Use the owner profile on Android 11 or later. Connect to a trusted Wi-Fi network
 
 Next time, tap **Start via Wi-Fi** again. If wireless debugging is on and Android still trusts Kitsune, the service starts without opening Settings or asking for another code. If discovery fails, tap **More** and follow the [manual pairing guide](PACKAGES.md#запуск-по-wi-fi).
 
+Tap **ⓘ** in **Shizuku** for connection diagnostics. For quick access, add the [Shizuku tile](PACKAGES.md#плитка-быстрых-настроек). On Android 13 and later, tap **Add Quick Settings tile**.
+
+</details>
+
+<details>
+<summary><strong>Check a ZIP before installing</strong></summary>
+
+Without root, open **Modules → Check ZIP → Choose ZIP**. With Magisk running, open **Installed** and tap **Choose ZIP** or **+**. Review the author, version, file size and any warnings.
+
+Kitsune checks the archive without running scripts. Matching paths and IDs can reveal possible conflicts. A clean preview cannot guarantee safety or compatibility. [What Kitsune checks](STATUS.md#проверка-zip-и-установка).
+
+</details>
+
+<details>
+<summary><strong>Transfer preferences and save a report</strong></summary>
+
+1. Open **Settings → Backup** and tap **Save a copy**. The JSON file contains your language, color mode and startup update preference. With Magisk running, it also lists installed modules and their versions.
+2. On the other device, tap **Open a backup**, review the changes and tap **Apply selected changes**. The module list is for reference only. You choose which modules to install and which apps to grant access to. The file excludes pairing keys, logs and history.
+3. To file a bug report, open **Settings → Diagnostics** and tap **Save report**. The report includes system information, component status and recent activity. It excludes app names, network addresses, commands and log contents.
+
 </details>
 
 <details>
@@ -51,7 +75,9 @@ Next time, tap **Start via Wi-Fi** again. If wireless debugging is on and Androi
 
 In **Updates**, tap **Check** → **Download APK** → **Install**. Confirm the update in Android. Keep the app installed and leave its data intact.
 
-The update replaces only the manager. [Update the Magisk core](AVD.md#обновление-поверх-предыдущей-сборки) separately. If Shizuku stops, restart it and grant access to your apps again. The service stores these permissions in memory.
+In **Settings → Updates**, you can enable **Check at startup** and **Update notifications** independently and view **Update history**. During an APK download, tap **Pause** and **Resume** if your installed version offers them.
+
+The update replaces only the manager. [Update the Magisk core](AVD.md#обновление-поверх-предыдущей-сборки) separately. If Shizuku stops, start it again. If Kitsune detects an older service, tap **Restart**. You need to grant access to your apps again whenever the service stops.
 
 In-place upgrades from the original Kitsune Mask, official Magisk or debug builds are unsupported. [Phone preview](PHONE.md) is a separate diagnostic app. See [manager updates](UPDATES.md) for details.
 

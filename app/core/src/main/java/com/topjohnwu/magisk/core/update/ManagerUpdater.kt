@@ -9,8 +9,11 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.topjohnwu.magisk.core.KitsuneRelease
 import com.topjohnwu.magisk.core.di.ServiceLocator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -19,11 +22,26 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import okhttp3.Call
 
 /** No upstream Magisk channel, module URL, custom feed, or root installer participates here. */
 class ManagerUpdater(private val context: Context) {
     class RateLimit : IOException()
     class NoRelease : IOException()
+    data class Cache(val ready: Boolean = false, val partial: Boolean = false, val percent: Int = 0)
+
+    private companion object {
+        // A cancelled request may still be winding down when a retry starts.
+        val storage = Mutex()
+    }
+
+    private val activeRequest = AtomicReference<Call?>()
+
+    /** Interrupt a stalled network read immediately when the user pauses. */
+    fun cancelRequest() {
+        activeRequest.get()?.cancel()
+    }
 
     private val http by lazy {
         ServiceLocator.okhttp.newBuilder()
@@ -43,27 +61,41 @@ class ManagerUpdater(private val context: Context) {
     private val temporary get() = File(context.cacheDir, "manager-pending")
     private val directory get() = File(context.cacheDir, "manager-updates")
 
-    private fun <T> read(url: String, asset: Boolean = false, parse: (Response) -> T): T {
+    private fun <T> read(url: String, offset: Long? = null, parse: (Response) -> T): T {
+        val asset = offset != null
         var address = url.toHttpUrl()
         repeat(4) {
             val request = Request.Builder().url(address)
                 .header("Accept", if (address.host == "api.github.com") "application/vnd.github+json" else "*/*")
+                .apply {
+                    if (offset != null) {
+                        header("Accept-Encoding", "identity")
+                        if (offset > 0L) header("Range", "bytes=$offset-")
+                    }
+                }
                 .build()
             val call = http.newCall(request)
             // Release assets can take minutes on a slow mobile link. The read timeout still bounds stalls.
             if (asset) call.timeout().timeout(20, TimeUnit.MINUTES)
-            call.execute().use { response ->
-                if (response.code == 429 || response.code == 403) throw RateLimit()
-                if (response.isRedirect && asset) {
-                    val destination = requireNotNull(response.header("Location")?.let(address::resolve))
-                    require(destination.isHttps && destination.port == 443 &&
-                        destination.username.isEmpty() && destination.password.isEmpty() &&
-                        destination.host in setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com"))
-                    address = destination
-                } else {
-                    if (response.code != 200) throw IOException("GitHub HTTP ${response.code}")
-                    return parse(response)
+            activeRequest.set(call)
+            try {
+                call.execute().use { response ->
+                    if (response.code == 429 || response.code == 403) throw RateLimit()
+                    if (response.isRedirect && asset) {
+                        val destination = requireNotNull(response.header("Location")?.let(address::resolve))
+                        require(destination.isHttps && destination.port == 443 &&
+                            destination.username.isEmpty() && destination.password.isEmpty() &&
+                            destination.host in setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com"))
+                        address = destination
+                    } else {
+                        if (response.code != 200 && !(asset && (response.code == 206 || response.code == 416))) {
+                            throw IOException("GitHub HTTP ${response.code}")
+                        }
+                        return parse(response)
+                    }
                 }
+            } finally {
+                activeRequest.compareAndSet(call, null)
             }
         }
         throw IOException("Too many redirects")
@@ -92,13 +124,32 @@ class ManagerUpdater(private val context: Context) {
         val properties = read("https://raw.githubusercontent.com/$repo/${entry.tag}/app/gradle.properties") {
             it.text(64L * 1024)
         }
-        val release = ManagerPolicy.resolve(entry, properties)
         ensureActive()
-        val keep = if (release.code > installedCode()) "${release.hash}.apk" else null
-        directory.listFiles()?.filter { it.name != keep }?.forEach { it.delete() }
-        // An interrupted process can leave an incomplete, unshared download behind.
-        temporary.listFiles()?.forEach { it.delete() }
-        release
+        ManagerPolicy.resolve(entry, properties)
+    }
+
+    /** Foreground only. A background metadata check never changes the APK cache. */
+    suspend fun cache(release: ManagerRelease) = withContext(Dispatchers.IO) {
+        storage.withLock {
+            val newer = release.code > installedCode()
+            val saved = File(directory, "${release.hash}.apk")
+            val pending = ManagerDownload(release, temporary)
+            directory.listFiles()?.filter { !newer || it != saved }?.forEach { it.delete() }
+            temporary.listFiles()?.filter { !newer || it != pending.file }?.forEach { it.delete() }
+            if (!newer) return@withLock Cache()
+            if (saved.isFile) {
+                verifySaved(release) { ensureActive() }
+                return@withLock Cache(ready = true)
+            }
+            Cache(partial = pending.offset > 0L, percent = pending.percentage)
+        }
+    }
+
+    suspend fun discard(release: ManagerRelease) = withContext(Dispatchers.IO) {
+        storage.withLock {
+            val file = ManagerDownload(release, temporary).file
+            if (file.exists() && !file.delete()) throw IOException("Cannot discard pending APK")
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -126,38 +177,63 @@ class ManagerUpdater(private val context: Context) {
     }
 
     suspend fun download(release: ManagerRelease, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
-        require(release.code > installedCode())
-        val folder = directory
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot create update cache")
-        if (!temporary.isDirectory && !temporary.mkdirs()) throw IOException("Cannot create download cache")
-        val temp = File.createTempFile("download-", ".apk", temporary)
-        try {
-            read(release.apk.url, asset = true) { response ->
-                val length = response.body.contentLength()
-                require(length == -1L || length == release.apk.size)
-                temp.outputStream().buffered().use { out ->
-                    ManagerPolicy.copyVerified(release, response.body.byteStream(), out) {
+        storage.withLock {
+            require(release.code > installedCode())
+            val folder = directory
+            if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot create update cache")
+            if (!temporary.isDirectory && !temporary.mkdirs()) throw IOException("Cannot create download cache")
+            val pending = ManagerDownload(release, temporary)
+            try {
+                var offset = pending.offset
+                if (offset < release.apk.size) {
+                    fun fetch(): Boolean = read(release.apk.url, offset) { response ->
                         ensureActive()
-                        progress(it)
+                        if (response.code == 416 && offset > 0) return@read false
+                        pending.receive(
+                            offset, response.code, response.header("Content-Range"),
+                            response.body.contentLength(), response.body.byteStream()
+                        ) {
+                            ensureActive()
+                            progress(it)
+                        }
+                        true
+                    }
+                    if (!fetch()) {
+                        offset = 0L
+                        fetch()
                     }
                 }
+                pending.verify { ensureActive() }
+                verifyIdentity(release, pending.file)
+                ensureActive()
+                if (!pending.file.renameTo(File(folder, "${release.hash}.apk"))) {
+                    throw IOException("Cannot save update")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                // Preserve bytes on transport and storage failures for the next attempt.
+                throw e
+            } catch (e: Exception) {
+                pending.file.delete()
+                throw e
             }
-            ensureActive()
-            verifyIdentity(release, temp)
-            ensureActive()
-            if (!temp.renameTo(File(folder, "${release.hash}.apk"))) throw IOException("Cannot save update")
-        } finally {
-            temp.delete()
         }
     }
 
     /** Recheck after returning from Android settings, before handing out a read-only URI. */
     suspend fun verifiedApk(release: ManagerRelease) = withContext(Dispatchers.IO) {
+        storage.withLock { verifySaved(release) { ensureActive() } }
+    }
+
+    private fun verifySaved(release: ManagerRelease, checkActive: () -> Unit): File {
         val file = File(directory, "${release.hash}.apk")
-        try {
-            file.inputStream().use { ManagerPolicy.copyVerified(release, it, null) { ensureActive() } }
+        return try {
+            file.inputStream().use { ManagerPolicy.copyVerified(release, it, null) { checkActive() } }
             verifyIdentity(release, file)
             file
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             file.delete()
             throw e

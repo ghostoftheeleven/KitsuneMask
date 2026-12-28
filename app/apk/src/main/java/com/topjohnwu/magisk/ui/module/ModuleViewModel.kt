@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.topjohnwu.magisk.arch.AsyncLoadViewModel
+import com.topjohnwu.magisk.core.AppContext
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.download.Subject
@@ -15,6 +16,7 @@ import com.topjohnwu.magisk.ui.flash.FlashUtils
 import com.topjohnwu.magisk.ui.navigation.Route
 import com.topjohnwu.magisk.utils.asFlow
 import com.topjohnwu.magisk.view.Notifications
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +70,8 @@ class ModuleViewModel : AsyncLoadViewModel() {
 
     data class UiState(
         val loading: Boolean = true,
+        val available: Boolean = false,
+        val changing: Boolean = false,
         val modules: List<ModuleItem> = emptyList(),
     )
 
@@ -102,25 +106,22 @@ class ModuleViewModel : AsyncLoadViewModel() {
                     ModuleItem(module)
                 }
             }
-            _uiState.update { it.copy(loading = false, modules = modules) }
+            _uiState.update { it.copy(loading = false, available = true, modules = modules) }
             loadUpdateInfo()
         } else {
-            _uiState.update { it.copy(loading = false) }
+            _uiState.update { it.copy(loading = false, available = false, modules = emptyList()) }
         }
     }
 
     private suspend fun loadUpdateInfo() {
         withContext(Dispatchers.IO) {
+            // Never repeat network calls inside the retrying StateFlow update lambda.
+            val fetched = _uiState.value.modules.map { it.module }.filter { it.fetch() }
             _uiState.update { state ->
-                state.copy(
-                    modules = state.modules.map { item ->
-                        if (item.module.fetch()) {
-                            item.copy(showUpdate = item.module.updateInfo != null)
-                        } else {
-                            item
-                        }
-                    }
-                )
+                state.copy(modules = state.modules.map { item ->
+                    if (fetched.any { it === item.module }) item.copy(showUpdate = item.module.updateInfo != null)
+                    else item
+                })
             }
         }
     }
@@ -133,27 +134,75 @@ class ModuleViewModel : AsyncLoadViewModel() {
         navigateTo(Route.Action(dir, name))
     }
 
-    fun toggleEnabled(item: ModuleItem) {
-        val newEnabled = !item.isEnabled
-        item.module.enable = newEnabled
-        _uiState.update { state ->
-            state.copy(
-                modules = state.modules.map {
-                    if (it.module.base.name == item.module.base.name) it.copy(isEnabled = newEnabled) else it
-                }
-            )
+    private fun change(block: suspend () -> Boolean) {
+        val state = _uiState.value
+        if (state.changing || !state.available || !Info.env.isActive) return
+        _uiState.update { it.copy(changing = true) }
+        viewModelScope.launch {
+            try {
+                val success = withContext(Dispatchers.IO) { block() }
+                if (!success) showToast(CoreR.string.km_modules_change_failed)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                showToast(CoreR.string.km_modules_change_failed)
+                reload()
+            } finally {
+                _uiState.update { it.copy(changing = false) }
+            }
         }
     }
 
-    fun toggleRemove(item: ModuleItem) {
-        val newRemoved = !item.isRemoved
-        item.module.remove = newRemoved
+    private fun record(event: ModuleEvent) {
+        if (!ModuleHistory.add(AppContext, event)) showToast(CoreR.string.km_modules_history_failed)
+    }
+
+    private fun setEnabled(item: ModuleItem, enabled: Boolean): Boolean {
+        val module = item.module
+        module.enable = enabled
+        val actual = module.enable
         _uiState.update { state ->
-            state.copy(
-                modules = state.modules.map {
-                    if (it.module.base.name == item.module.base.name) it.copy(isRemoved = newRemoved) else it
-                }
-            )
+            state.copy(modules = state.modules.map {
+                if (it.module.base.name == module.base.name) it.copy(isEnabled = actual) else it
+            })
         }
+        return actual == enabled
+    }
+
+    fun toggleEnabled(item: ModuleItem) = change {
+        setEnabled(item, !item.isEnabled)
+    }
+
+    fun toggleRemove(item: ModuleItem) = change {
+        val module = item.module
+        val requested = !item.isRemoved
+        module.remove = requested
+        val actual = module.remove
+        _uiState.update { state ->
+            state.copy(modules = state.modules.map {
+                if (it.module.base.name == module.base.name) it.copy(isRemoved = actual) else it
+            })
+        }
+        val action = if (requested) ModuleOperation.REMOVE else ModuleOperation.RESTORE
+        val success = requested == actual
+        record(ModuleEvent(action, success, module.name, versionLabel(module.version, module.versionCode)))
+        success
+    }
+
+    fun disableAll(selection: List<ModuleItem>) = change {
+        var disabled = 0
+        for (item in selection) {
+            try {
+                if (setEnabled(item, false)) disabled++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Continue for the other modules and report the actual total.
+            }
+        }
+        val success = disabled == selection.size
+        record(ModuleEvent(ModuleOperation.DISABLE_ALL, success, "$disabled / ${selection.size}"))
+        if (success) showToast(CoreR.string.km_modules_disabled)
+        success
     }
 }

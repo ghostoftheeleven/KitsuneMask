@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_modules_pick_zip">Выбрать ZIP</string>
+    <string name="km_modules_installed">Установленные</string>
+    <string name="km_modules_analyze">Проверка ZIP</string>
+    <string name="km_modules_history">История</string>
+    <string name="km_modules_empty_title">Анализ модуля</string>
+    <string name="km_modules_hint">Выберите архив, чтобы увидеть автора, версию, состав и возможные проблемы совместимости. Скрипты при проверке не запускаются.</string>
+    <string name="km_modules_unavailable">Для установки и поиска конфликтов с установленными модулями нужен работающий Magisk.</string>
+    <string name="km_modules_warning">Устанавливайте только проверенные модули. Установщик может выполнить код с правами root. Проверка не гарантирует безопасность и совместимость.</string>
+    <string name="km_modules_preview">Просмотр модуля</string>
+    <string name="km_modules_preview_again">Срок просмотра истёк. Выберите ZIP ещё раз.</string>
+    <string name="km_modules_download_preview">Скачать и проверить</string>
+    <string name="km_modules_author">Автор — %1$s</string>
+    <string name="km_modules_version">Версия %1$s</string>
+    <string name="km_modules_bad_prop">Не удалось прочитать корректный идентификатор из module.prop. Файл должен быть не больше 64 КиБ.</string>
+    <string name="km_modules_newer">Обновление · %1$s → %2$s</string>
+    <string name="km_modules_same">Повторная установка · %1$s → %2$s</string>
+    <string name="km_modules_older">Переход на более старую версию · %1$s → %2$s</string>
+    <string name="km_modules_unknown">Коды версий не удалось сравнить · %1$s → %2$s</string>
+    <string name="km_modules_scripts">Найдены скрипты установки или работы модуля.</string>
+    <string name="km_modules_abi">Среди библиотек Zygisk нет подходящей для архитектуры устройства.</string>
+    <string name="km_modules_zygisk">В модуле есть библиотеки Zygisk. На устройстве Zygisk выключен.</string>
+    <string name="km_modules_conflicts">Возможны конфликты из-за совпадающих файлов или идентификаторов (%1$d) · %2$s</string>
+    <string name="km_modules_partial">Сравнить все установленные файлы не удалось.</string>
+    <string name="km_modules_disable">Отключить все</string>
+    <string name="km_modules_disable_title">Отключить все активные модули (%1$d)?</string>
+    <string name="km_modules_disable_note">Изменения вступят в силу после перезагрузки. Любой модуль можно будет снова включить.</string>
+    <string name="km_modules_disabled">Модули отключены. Чтобы применить изменения, перезагрузите устройство.</string>
+    <string name="km_modules_change_failed">Не все изменения применены. Проверьте список модулей.</string>
+    <string name="km_modules_history_failed">Не удалось прочитать или сохранить историю модулей.</string>
+    <string name="km_modules_history_limit">На устройстве хранятся последние %1$d операций с модулями.</string>
+    <string name="km_modules_history_empty">Операций с модулями пока нет.</string>
+    <string name="km_modules_clear">Очистить историю</string>
+    <string name="km_modules_clear_title">Очистить историю модулей?</string>
+    <string name="km_modules_clear_note">Записи будут удалены безвозвратно. Установленные модули останутся без изменений.</string>
+    <string name="km_modules_op_install">Установка</string>
+    <string name="km_modules_op_update">Замена версии</string>
+    <string name="km_modules_op_remove">Удаление при перезагрузке</string>
+    <string name="km_modules_op_restore">Отмена удаления</string>
+    <string name="km_modules_op_disable">Отключение всех модулей</string>
+    <string name="km_modules_op_failed">%1$s · Ошибка или выполнено частично</string>
+</resources>

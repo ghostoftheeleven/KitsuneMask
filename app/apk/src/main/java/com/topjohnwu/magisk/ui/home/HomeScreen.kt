@@ -274,9 +274,7 @@ fun HomeScreen(
                     updates = viewModel.managerUpdates,
                     openPage = viewModel::onLinkPressed,
                 )
-                KitsuneModuleCheck()
-
-                ProjectCard(onLinkClicked = viewModel::onLinkPressed)
+                com.topjohnwu.magisk.ui.settings.DeviceSummary { navigator.push(Route.Diagnostics) }
             },
         )
     }
@@ -548,7 +546,7 @@ private fun AppCard(
                 .padding(18.dp)
         ) {
             Text(stringResource(CoreR.string.km_updates_title), style = MaterialTheme.typography.titleLarge)
-            AppDetailRow(label = stringResource(CoreR.string.home_installed_version), value = version)
+            AppDetailRow(label = stringResource(CoreR.string.km6_manager), value = version)
             ManagerUpdatePanel(updates, openPage)
         }
     }
@@ -604,7 +602,7 @@ private fun CoreStatus() {
 }
 
 @Composable
-private fun ProjectCard(onLinkClicked: (String) -> Unit) {
+internal fun ProjectCard(onLinkClicked: (String) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),

@@ -15,9 +15,9 @@ import org.junit.Test
 class ShizukuNavigationTest {
     @Test
     fun sectionsRespectCapabilitiesAndProfile() {
-        assertEquals(listOf(Tab.HOME, Tab.SHIZUKU, Tab.LOG, Tab.SETTINGS), mainTabs(true, false, false))
-        assertEquals(Tab.entries, mainTabs(true, true, true))
-        assertEquals(listOf(Tab.HOME, Tab.SUPERUSER, Tab.LOG, Tab.SETTINGS), mainTabs(false, false, true))
+        assertEquals(listOf(Tab.HOME, Tab.SHIZUKU, Tab.MODULES, Tab.LOG, Tab.SETTINGS), mainTabs(true, false))
+        assertEquals(Tab.entries, mainTabs(true, true))
+        assertEquals(listOf(Tab.HOME, Tab.MODULES, Tab.SUPERUSER, Tab.LOG, Tab.SETTINGS), mainTabs(false, true))
     }
 
     @Test

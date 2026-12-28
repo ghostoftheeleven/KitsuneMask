@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km6_update_changes">What’s new</string>
+    <string name="km6_update_no_notes">The publisher did not include release notes.</string>
+    <string name="km6_update_pause">Pause</string>
+    <string name="km6_update_resume">Resume (%1$d%%)</string>
+    <string name="km6_update_discard">Delete partial download</string>
+    <string name="km6_update_discard_message">The next download will start from the beginning.</string>
+    <string name="km6_update_discard_error">Could not delete the partial download.</string>
+    <string name="km6_update_alerts">Update notifications</string>
+    <string name="km6_update_alerts_summary">Check GitHub in the background about every 12 hours when online. Downloads stay manual.</string>
+    <string name="km6_update_notice">New manager version %1$s</string>
+    <string name="km6_update_notice_summary">Open Kitsune to review the changes and download the update.</string>
+    <string name="km6_update_schedule_error">Could not schedule background checks. Try again.</string>
+    <string name="km6_update_unblock">Allow notifications in Android settings</string>
+    <string name="km6_update_history">Update history</string>
+    <string name="km6_update_history_summary">Last 24 manager versions opened on this device, newest first. Installing the APK does not change Magisk.</string>
+    <string name="km6_update_core">Magisk · %1$s</string>
+    <string name="km6_update_separate">The system component is a different version. See AVD setup on Home.</string>
+</resources>

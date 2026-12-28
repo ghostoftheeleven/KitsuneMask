@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km6_update_changes">Что нового</string>
+    <string name="km6_update_no_notes">Выпуск опубликован без описания изменений.</string>
+    <string name="km6_update_pause">Пауза</string>
+    <string name="km6_update_resume">Продолжить (%1$d%%)</string>
+    <string name="km6_update_discard">Удалить незавершённую загрузку</string>
+    <string name="km6_update_discard_message">При следующей попытке файл скачается заново.</string>
+    <string name="km6_update_discard_error">Не удалось удалить незавершённую загрузку.</string>
+    <string name="km6_update_alerts">Уведомления об обновлениях</string>
+    <string name="km6_update_alerts_summary">Проверять выпуски на GitHub в фоне примерно раз в 12 часов при наличии сети. Загрузка только вручную.</string>
+    <string name="km6_update_notice">Новая версия менеджера %1$s</string>
+    <string name="km6_update_notice_summary">Откройте Kitsune, чтобы посмотреть изменения и скачать обновление.</string>
+    <string name="km6_update_schedule_error">Не удалось запланировать проверку. Повторите попытку.</string>
+    <string name="km6_update_unblock">Разрешить уведомления в Android</string>
+    <string name="km6_update_history">История обновлений</string>
+    <string name="km6_update_history_summary">До 24 последних версий менеджера, открытых на устройстве. Установка APK не меняет Magisk.</string>
+    <string name="km6_update_core">Системная часть Magisk · %1$s</string>
+    <string name="km6_update_separate">Версия системной части отличается. Откройте «Настройка AVD» на главной.</string>
+</resources>

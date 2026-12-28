@@ -88,6 +88,8 @@ class SettingsViewModel : BaseViewModel() {
         val isMagiskInstalled = Info.env.isActive
         val isSuperUserAvailable = Info.showSuperUser
         return copy(
+            selectedColorModeIndex = ColorMode.fromValue(Config.colorMode).toUiIndex(isDynamicColorSupported),
+            selectedLanguageIndex = availableLanguageTags.indexOf(Config.locale).coerceAtLeast(0),
             hasRootSections = isMagiskInstalled || isSuperUserAvailable,
             isMagiskInstalled = isMagiskInstalled,
             isSuperUserAvailable = isSuperUserAvailable,

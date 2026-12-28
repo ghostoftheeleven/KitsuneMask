@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km6_manager">Менеджер</string>
+    <string name="km6_tools">Обслуживание</string>
+    <string name="km6_device">Устройство</string>
+    <string name="km6_device_summary">Android %1$s · Ядро %2$s · %3$s</string>
+    <string name="km6_backup">Резервное копирование</string>
+    <string name="km6_backup_summary">Настройки и список модулей</string>
+    <string name="km6_diagnostics">Диагностика</string>
+    <string name="km6_diag_summary">Устройство, службы и последние операции</string>
+    <string name="km6_back">Назад</string>
+    <string name="km6_refresh">Обновить</string>
+    <string name="km6_export">Сохранить копию</string>
+    <string name="km6_choose">Открыть копию</string>
+    <string name="km6_backup_info">JSON-файл содержит язык, оформление, проверку обновлений при запуске и версии установленных модулей. Храните его в надёжном месте.</string>
+    <string name="km6_excluded">Правила доступа, ключи сопряжения, логи и история остаются на устройстве.</string>
+    <string name="km6_backup_saved">Копия сохранена</string>
+    <string name="km6_import_preview">Просмотр изменений</string>
+    <string name="km6_export_current">Текущие настройки</string>
+    <string name="km6_apply">Применить выбранное</string>
+    <string name="km6_applied">Настройки восстановлены</string>
+    <string name="km6_startup">Проверять обновления при запуске</string>
+    <string name="km6_module_list">Список модулей (%1$d)</string>
+    <string name="km6_module_note">Список для сверки. Установленные модули останутся без изменений.</string>
+    <string name="km6_not_active">Magisk неактивен. В копию войдут только настройки.</string>
+    <string name="km6_not_installed">Нет на устройстве</string>
+    <string name="km6_installed">На устройстве · %1$s</string>
+    <string name="km6_unchanged">Уже совпадает</string>
+    <string name="km6_same">Все настройки совпадают.</string>
+    <string name="km6_change">Было %1$s → станет %2$s</string>
+    <string name="km6_invalid">Не удалось прочитать копию. Проверьте формат и версию файла. Настройки не изменены.</string>
+    <string name="km6_save_failed">Не удалось сохранить файл. Проверьте папку и свободное место.</string>
+    <string name="km6_restore_failed">Не удалось применить настройки. Перед повтором сверьте текущие значения.</string>
+    <string name="km6_read_failed">Не удалось получить текущее состояние. Обновите данные и повторите попытку.</string>
+    <string name="km6_no_picker">Системный выбор файла недоступен.</string>
+    <string name="km6_on">Включено</string>
+    <string name="km6_off">Выключено</string>
+    <string name="km6_unknown">Нет данных</string>
+</resources>

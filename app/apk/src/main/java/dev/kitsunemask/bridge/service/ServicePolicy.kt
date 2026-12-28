@@ -32,6 +32,7 @@ data class GrantView(
     val denied: Boolean,
     val deadline: Long?,
     val attachedCount: Int,
+    val lastActiveAt: Long = 0L,
 )
 
 data class PromptView(
@@ -192,6 +193,7 @@ internal class GrantBook(private val events: PermissionEvents? = null) {
         val since: Long,
         val deadline: Long?,
         val installTime: Long,
+        var lastActiveAt: Long = 0L,
     )
 
     private val entries = LinkedHashMap<Int, Entry>()
@@ -233,6 +235,15 @@ internal class GrantBook(private val events: PermissionEvents? = null) {
         return !entry.denied && entry.pkg == pkg && entry.installTime == installTime
     }
 
+    // An authorized API use, never a command or argument. Wall time is for
+    // display only and discarded with the grant. Deadlines remain monotonic.
+    fun recordUse(uid: Int, pkg: String, now: Long, installTime: Long, wallTime: Long) {
+        val entry = get(uid, now) ?: return
+        if (!entry.denied && entry.pkg == pkg && entry.installTime == installTime && wallTime > 0L) {
+            entry.lastActiveAt = wallTime
+        }
+    }
+
     /** Removes expired time-limited grants and returns their UIDs. */
     fun expire(now: Long): List<Int> {
         val expired = entries.values.filter {
@@ -246,7 +257,7 @@ internal class GrantBook(private val events: PermissionEvents? = null) {
 
     fun snapshot(now: Long, attachedCount: (Int) -> Int): List<GrantView> =
         entries.values.filter { live(it, now) }.map {
-            GrantView(it.uid, it.pkg, it.label, it.denied, it.deadline, attachedCount(it.uid))
+            GrantView(it.uid, it.pkg, it.label, it.denied, it.deadline, attachedCount(it.uid), it.lastActiveAt)
         }
 }
 

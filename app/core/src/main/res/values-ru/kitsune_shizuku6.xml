@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km6_shz_tile_running">Служба запущена</string>
+    <string name="km6_shz_tile_old">Нужен перезапуск</string>
+    <string name="km6_shz_tile_add">Добавить плитку</string>
+    <string name="km6_shz_tile_added">Плитка Shizuku доступна в быстрых настройках.</string>
+    <string name="km6_shz_tile_hint">Добавьте Shizuku через редактор быстрых настроек.</string>
+    <string name="km6_shz_tile_help">Плитка Shizuku открывает раздел службы и запускает её по Wi-Fi при сохранённом сопряжении.</string>
+    <string name="km6_shz_restart">Перезапустить</string>
+    <string name="km6_shz_restart_title">Перезапустить Shizuku?</string>
+    <string name="km6_shz_restart_wireless">Все приложения потеряют доступ. Kitsune попробует запустить службу по Wi-Fi с сохранённым сопряжением. Оставьте беспроводную отладку включённой.</string>
+    <string name="km6_shz_restart_root">Все приложения потеряют доступ. Kitsune снова запустит Shizuku с правами root.</string>
+    <string name="km6_shz_root_missing">Magisk недоступен. Текущая служба продолжает работать.</string>
+    <string name="km6_shz_pair_missing">Для перезапуска нужны отладка по Wi-Fi, сохранённое сопряжение, уведомления и доступ к локальной сети. Можно остановить службу и запустить её с компьютера.</string>
+    <string name="km6_shz_version_mismatch">Версии службы и менеджера различаются. Чтобы применить обновление, перезапустите службу.</string>
+    <string name="km6_shz_sort">Сортировка приложений · %1$s</string>
+    <string name="km6_shz_sort_name">По названию</string>
+    <string name="km6_shz_sort_access">Сначала с доступом</string>
+    <string name="km6_shz_sort_recent">По последней активности</string>
+    <string name="km6_shz_activity">Последняя активность · %1$s</string>
+    <string name="km6_shz_diagnostics">Диагностика Shizuku</string>
+    <string name="km6_shz_notifications">Запросы доступа</string>
+    <string name="km6_shz_pair_channel">Уведомления Wi-Fi</string>
+    <string name="km6_shz_local_network">Локальная сеть</string>
+    <string name="km6_shz_wireless">Отладка по Wi-Fi</string>
+    <string name="km6_shz_discovery">Обнаружение службы</string>
+    <string name="km6_shz_idle">Нет данных</string>
+    <string name="km6_shz_searching">Поиск…</string>
+    <string name="km6_shz_found">Обнаружена</string>
+    <string name="km6_shz_not_found">Не найдена</string>
+    <string name="km6_shz_failed">Ошибка</string>
+    <string name="km6_shz_not_required">Не требуется</string>
+    <string name="km6_shz_granted">Разрешено</string>
+    <string name="km6_shz_denied">Запрещено</string>
+    <string name="km6_shz_on">Вкл.</string>
+    <string name="km6_shz_off">Выкл.</string>
+    <string name="km6_shz_unknown">Неизвестно</string>
+    <string name="km6_shz_probe">Проверить обнаружение</string>
+    <string name="km6_shz_probe_hint">Поиск беспроводной отладки на этом устройстве длится до 7 секунд. Проверка не создаёт сопряжение и не запускает Shizuku.</string>
+    <string name="km6_shz_no_wifi">Отладка по Wi-Fi доступна с Android 11.</string>
+    <string name="km6_developer_hint">Если настройки разработчика не открываются, семь раз нажмите «Номер сборки» в разделе «О телефоне» и повторите попытку.</string>
+</resources>

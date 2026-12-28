@@ -34,7 +34,11 @@ data class ServiceUiState(
     val serverPid: Int = 0,
     val grants: List<GrantView> = emptyList(),
     val prompts: List<PromptView> = emptyList(),
+    // Zero means a legacy server (including Alpha 5) with no version field.
+    val serverVersion: Int = 0,
 ) {
+    internal fun needsRestart(managerVersion: Int) = running && serverVersion != managerVersion
+
     internal fun matchesServer(expectedPid: Int) = running && expectedPid > 0 && serverPid == expectedPid
 
     internal fun matchesPrompt(id: Int, expectedPid: Int, now: Long) =
@@ -72,6 +76,12 @@ object ServiceClient {
     private val pollLock = Any()
     private val history = PermissionHistory { requireNotNull(appContext) }
     internal val historyState = history.updates
+
+    internal fun promptNotificationsEnabled(context: Context): Boolean {
+        val manager = context.getSystemService<NotificationManager>() ?: return false
+        return manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
+            manager.getNotificationChannel(NOTIF_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+    }
 
     fun setUiResumed(value: Boolean) {
         uiResumed = value
@@ -221,6 +231,7 @@ object ServiceClient {
                 item.getInt("denied", 0) != 0,
                 item.getLong("deadline", 0L).takeIf { it > 0L },
                 item.getInt("attached", 0).coerceAtLeast(0),
+                item.getLong("lastActiveAt", 0L).coerceAtLeast(0L),
             )
         }
         val prompts = promptBundles.mapNotNull { item ->
@@ -241,7 +252,10 @@ object ServiceClient {
             bundle.getString("historyCursor"),
             bundle.getStringArrayList("historyEvents").orEmpty(),
         )
-        return ServiceUiState(true, mode, bundle.getInt("pid", 0), grants, prompts) to batch
+        return ServiceUiState(
+            true, mode, bundle.getInt("pid", 0), grants, prompts,
+            bundle.getInt("managerVersion", 0).coerceAtLeast(0),
+        ) to batch
     }
 
     @Suppress("DEPRECATION")
@@ -298,9 +312,15 @@ object ServiceClient {
         return ok
     }
 
-    suspend fun stopService(): Boolean {
+    suspend fun stopService(expectedPid: Int): Boolean {
         val ok = withContext(Dispatchers.IO) {
             val b = currentBinder() ?: return@withContext false
+            synchronized(lock) {
+                val snapshot = mutableState.value
+                if (binder !== b || !snapshot.matchesServer(expectedPid) || snapshot.prompts.isNotEmpty()) {
+                    return@withContext false
+                }
+            }
             try {
                 controlCall(b, ServicePolicy.TX_STOP, {}) { true } == true
             } catch (_: Exception) {

@@ -14,6 +14,7 @@ import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
+import com.topjohnwu.magisk.core.BuildConfig
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -227,7 +228,10 @@ internal class ShizukuServiceCore(
         if (uid == serverUid || pid == serverPid) return null
         val session = synchronized(lock) {
             val found = sessions[SessionKey(uid, pid)]
-            if (found != null && isSessionAllowedLocked(found)) found else null
+            if (found != null && isSessionAllowedLocked(found)) {
+                grants.recordUse(uid, found.pkg, now(), found.installTime, System.currentTimeMillis())
+                found
+            } else null
         }
         if (session == null) throw SecurityException("Permission Denial: $func from uid=$uid requires permission")
         return session
@@ -573,6 +577,7 @@ internal class ShizukuServiceCore(
                     val bundle = Bundle().apply {
                         putInt("uid", serverUid)
                         putInt("pid", serverPid)
+                        putInt("managerVersion", BuildConfig.MANAGER_VERSION_CODE)
                         putLong("started", startedAt)
                         putString("mode", mode.wire)
                         putParcelableArrayList("grants", ArrayList(grantsList.map { it.toBundle() }))
@@ -623,6 +628,7 @@ internal class ShizukuServiceCore(
         putInt("denied", if (denied) 1 else 0)
         putLong("deadline", deadline ?: 0L)
         putInt("attached", attachedCount)
+        putLong("lastActiveAt", lastActiveAt)
     }
 
     private fun PromptView.toBundle() = Bundle().apply {

@@ -43,7 +43,7 @@ internal sealed interface ModuleZipCheck {
             return "/${path[1]}/${path[2]}"
         }
 
-        private const val MAX_ARCHIVE = 128L * 1024 * 1024
+        const val MAX_ARCHIVE = 128L * 1024 * 1024
         private const val MAX_DIRECTORY = 2 * 1024 * 1024
         private const val MAX_ENTRIES = 4096
         private const val END_RECORD = 22
@@ -59,7 +59,10 @@ internal sealed interface ModuleZipCheck {
 
         private fun ByteBuffer.u16(index: Int) = getShort(index).toInt() and 0xffff
 
-        fun inspect(file: FileChannel): ModuleZipCheck {
+        fun inspect(
+            file: FileChannel,
+            onEntry: (name: String, asset: Boolean) -> Unit = { _, _ -> },
+        ): ModuleZipCheck {
             val size = file.size()
             if (size > MAX_ARCHIVE) return TooLarge
             if (size < END_RECORD) return Invalid
@@ -111,9 +114,12 @@ internal sealed interface ModuleZipCheck {
                     manifest = true
                 }
                 if (name == "skip_mount") skipMount = true
+                val target = if (name.startsWith("root/") && !name.endsWith('/')) {
+                    assetRoot(path.split('/'), mode)
+                } else null
+                if (!name.endsWith('/')) onEntry(path, target != null)
                 when (val prefix = name.substringBefore('/')) {
                     "root" -> if (!name.endsWith('/') && '/' in name) {
-                        val target = assetRoot(path.split('/'), mode)
                         if (target == null) extensions.add("root/") else assets.add(target)
                     }
                     "early-mount", "early-mount.d", "initrc.d" -> {

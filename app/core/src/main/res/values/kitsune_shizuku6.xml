@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km6_shz_tile_running">Service running</string>
+    <string name="km6_shz_tile_old">Restart needed</string>
+    <string name="km6_shz_tile_add">Add Quick Settings tile</string>
+    <string name="km6_shz_tile_added">Shizuku tile is available in Quick Settings.</string>
+    <string name="km6_shz_tile_hint">Add Shizuku from the Quick Settings editor.</string>
+    <string name="km6_shz_tile_help">The Shizuku tile opens the service and starts it over Wi-Fi if a pairing is saved.</string>
+    <string name="km6_shz_restart">Restart</string>
+    <string name="km6_shz_restart_title">Restart Shizuku?</string>
+    <string name="km6_shz_restart_wireless">All apps will lose access. Kitsune will try to reconnect over Wi-Fi using the saved pairing. Keep wireless debugging on.</string>
+    <string name="km6_shz_restart_root">All apps will lose access. Kitsune will start Shizuku again with root privileges.</string>
+    <string name="km6_shz_root_missing">Magisk is unavailable. The current service was left running.</string>
+    <string name="km6_shz_pair_missing">Quick restart needs wireless debugging, a saved pairing, notifications and local network access. You can also stop the service and start it again from a computer.</string>
+    <string name="km6_shz_version_mismatch">The service and manager versions differ. Restart the service to use the current version.</string>
+    <string name="km6_shz_sort">Sort apps · %1$s</string>
+    <string name="km6_shz_sort_name">By name</string>
+    <string name="km6_shz_sort_access">Allowed first</string>
+    <string name="km6_shz_sort_recent">Recent activity</string>
+    <string name="km6_shz_activity">Last activity · %1$s</string>
+    <string name="km6_shz_diagnostics">Shizuku diagnostics</string>
+    <string name="km6_shz_notifications">Access notifications</string>
+    <string name="km6_shz_pair_channel">Wi-Fi notifications</string>
+    <string name="km6_shz_local_network">Local network</string>
+    <string name="km6_shz_wireless">Wireless debugging</string>
+    <string name="km6_shz_discovery">Service discovery</string>
+    <string name="km6_shz_idle">Not checked</string>
+    <string name="km6_shz_searching">Checking…</string>
+    <string name="km6_shz_found">Found</string>
+    <string name="km6_shz_not_found">Not found</string>
+    <string name="km6_shz_failed">Check failed</string>
+    <string name="km6_shz_not_required">Not required</string>
+    <string name="km6_shz_granted">Allowed</string>
+    <string name="km6_shz_denied">Denied</string>
+    <string name="km6_shz_on">On</string>
+    <string name="km6_shz_off">Off</string>
+    <string name="km6_shz_unknown">Unknown</string>
+    <string name="km6_shz_probe">Check discovery</string>
+    <string name="km6_shz_probe_hint">Looks for wireless debugging on this device for up to 7 seconds. The check does not pair or start Shizuku.</string>
+    <string name="km6_shz_no_wifi">Wireless debugging is available on Android 11 or later.</string>
+    <string name="km6_developer_hint">If Developer options do not open, tap Build number seven times in About phone, then try again.</string>
+</resources>

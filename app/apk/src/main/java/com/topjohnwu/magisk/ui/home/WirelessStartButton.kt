@@ -37,7 +37,7 @@ import dev.kitsunemask.bridge.WirelessService
 
 // AOSP supports highlighting a preference. Some OEMs ignore the extra or disable
 // the developer activity until Developer options have been enabled.
-private fun Context.openDeveloperOptions(): Boolean {
+internal fun Context.openDeveloperOptions(): Boolean {
     val key = ":settings:fragment_args_key"
     val wifi = "toggle_adb_wireless"
     val options = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
@@ -68,6 +68,9 @@ internal fun WirelessStartPanel(enabled: Boolean, onStart: () -> Unit, more: @Co
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (message == R.string.km_wifi_search) {
+            Text(stringResource(R.string.km6_developer_hint), style = MaterialTheme.typography.bodySmall)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (message) {
                 R.string.km_wifi_search, R.string.km_wifi_reconnecting, R.string.km_wifi_saved_rejected,
@@ -89,13 +92,7 @@ internal fun WirelessStartPanel(enabled: Boolean, onStart: () -> Unit, more: @Co
 
     fun launch() {
         if (!enabled || ShizukuWirelessPair.progress.value != null) return
-        val blocked = when {
-            !context.pairNotificationsEnabled() -> WirelessFailure.NOTIFICATIONS
-            Build.VERSION.SDK_INT >= 37 &&
-                context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED ->
-                WirelessFailure.LOCAL_NETWORK
-            else -> null
-        }
+        val blocked = context.wirelessBlocker()
         if (blocked != null) {
             ShizukuWirelessPair.recordFailure(context, blocked)
             return

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km6_manager">Manager</string>
+    <string name="km6_tools">Maintenance</string>
+    <string name="km6_device">Device</string>
+    <string name="km6_device_summary">Android %1$s · Kernel %2$s · %3$s</string>
+    <string name="km6_backup">Backup</string>
+    <string name="km6_backup_summary">Settings and module list</string>
+    <string name="km6_diagnostics">Diagnostics</string>
+    <string name="km6_diag_summary">Device, services and recent activity</string>
+    <string name="km6_back">Back</string>
+    <string name="km6_refresh">Refresh</string>
+    <string name="km6_export">Save a copy</string>
+    <string name="km6_choose">Open a backup</string>
+    <string name="km6_backup_info">The JSON file includes your language, color mode, startup update check and installed module versions. Keep it private.</string>
+    <string name="km6_excluded">Access rules, pairing keys, logs and history stay on this device.</string>
+    <string name="km6_backup_saved">Backup saved</string>
+    <string name="km6_import_preview">Review changes</string>
+    <string name="km6_export_current">Current settings</string>
+    <string name="km6_apply">Apply selected changes</string>
+    <string name="km6_applied">Settings restored</string>
+    <string name="km6_startup">Check for updates at startup</string>
+    <string name="km6_module_list">Module list (%1$d)</string>
+    <string name="km6_module_note">For reference only. Restoring settings will keep installed modules unchanged.</string>
+    <string name="km6_not_active">Magisk is inactive. The backup will contain settings only.</string>
+    <string name="km6_not_installed">Missing on this device</string>
+    <string name="km6_installed">Installed on this device · %1$s</string>
+    <string name="km6_unchanged">Already matches</string>
+    <string name="km6_same">All settings already match.</string>
+    <string name="km6_change">From %1$s → %2$s</string>
+    <string name="km6_invalid">Cannot read this backup. Check its format and version. No settings were changed.</string>
+    <string name="km6_save_failed">Could not save the file. Check the destination and free space.</string>
+    <string name="km6_restore_failed">Could not apply the settings. Check the current values before retrying.</string>
+    <string name="km6_read_failed">Could not read the current state. Refresh and try again.</string>
+    <string name="km6_no_picker">The system file picker is unavailable.</string>
+    <string name="km6_on">On</string>
+    <string name="km6_off">Off</string>
+    <string name="km6_unknown">Unavailable</string>
+</resources>

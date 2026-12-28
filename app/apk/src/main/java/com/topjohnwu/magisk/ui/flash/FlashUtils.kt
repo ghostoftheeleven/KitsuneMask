@@ -36,8 +36,7 @@ object FlashUtils {
             putExtra(EXTRA_FLASH_TOKEN, token)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        // One-shot: it skips the install confirmation, so whoever holds it (e.g. a notification
-        // listener) must not be able to send it again
+        // One-shot: a notification must open its downloaded ZIP preview only once.
         return PendingIntent.getActivity(
             context, requestCode, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT

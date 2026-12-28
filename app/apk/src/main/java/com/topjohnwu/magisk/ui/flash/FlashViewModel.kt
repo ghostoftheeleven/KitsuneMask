@@ -1,7 +1,6 @@
 package com.topjohnwu.magisk.ui.flash
 
 import android.net.Uri
-import androidx.core.net.toFile
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.topjohnwu.magisk.arch.BaseViewModel
@@ -14,16 +13,19 @@ import com.topjohnwu.magisk.core.ktx.timeFormatStandard
 import com.topjohnwu.magisk.core.ktx.toTime
 import com.topjohnwu.magisk.core.ktx.writeTo
 import com.topjohnwu.magisk.core.tasks.MagiskInstaller
-import com.topjohnwu.magisk.core.utils.MediaStoreUtils.displayName
-import com.topjohnwu.magisk.core.utils.MediaStoreUtils.inputStream
 import com.topjohnwu.magisk.terminal.TerminalEmulator
 import com.topjohnwu.magisk.terminal.appendLineOnMain
 import com.topjohnwu.magisk.terminal.runSuCommand
 import com.topjohnwu.magisk.terminal.shellQuoted
+import com.topjohnwu.magisk.ui.module.ApprovedModule
+import com.topjohnwu.magisk.ui.module.ModuleHistory
+import com.topjohnwu.magisk.ui.module.ModuleInspectionSession
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,8 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
+import com.topjohnwu.magisk.core.R as CoreR
 
 class FlashViewModel(private val savedState: SavedStateHandle) : BaseViewModel() {
 
@@ -132,52 +134,45 @@ class FlashViewModel(private val savedState: SavedStateHandle) : BaseViewModel()
     }
 
     private suspend fun flashZip(emu: TerminalEmulator, uri: Uri) {
-        val installDir = File(AppContext.cacheDir, "flash")
-        val result = withContext(Dispatchers.IO) {
-            try {
-                installDir.deleteRecursively()
-                installDir.mkdirs()
-
-                val zipFile = if (uri.scheme == "file") {
-                    uri.toFile()
-                } else {
-                    File(installDir, "install.zip").also {
-                        try {
-                            uri.inputStream().writeTo(it)
-                        } catch (e: IOException) {
-                            val msg = if (e is FileNotFoundException) "Invalid Uri" else "Cannot copy to cache"
-                            return@withContext msg to null
-                        }
-                    }
-                }
-
-                val binary = File(installDir, "update-binary")
-                AppContext.assets.open("module_installer.sh").use { it.writeTo(binary) }
-
-                val name = uri.displayName
-                null to Triple(installDir, zipFile, name)
-            } catch (e: IOException) {
-                Timber.e(e)
-                "Unable to extract files" to null
+        val approved = ModuleInspectionSession.take(uri)
+        if (approved == null) {
+            showToast(CoreR.string.km_modules_preview_again)
+            return onResult(false)
+        }
+        var success = false
+        try {
+            success = installApproved(emu, approved)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.w(error)
+            emu.appendLineOnMain("! Installation failed")
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                approved.file.delete()
+                val event = approved.event.copy(success = success, timeMs = System.currentTimeMillis())
+                if (!ModuleHistory.add(AppContext, event)) showToast(CoreR.string.km_modules_history_failed)
             }
         }
+        onResult(success)
+    }
 
-        val (error, prepResult) = result
-        if (prepResult == null) {
-            emu.appendLineOnMain("! ${error ?: "Installation failed"}")
-            _flashState.value = State.FAILED
-            return
+    private suspend fun installApproved(emu: TerminalEmulator, approved: ApprovedModule): Boolean {
+        val dir = File(AppContext.cacheDir, "flash")
+        val zipFile = approved.file
+        withContext(Dispatchers.IO) {
+            if (!zipFile.isFile) throw IOException("Preview expired")
+            dir.deleteRecursively()
+            dir.mkdirs()
+            val binary = File(dir, "update-binary")
+            AppContext.assets.open("module_installer.sh").use { it.writeTo(binary) }
         }
-
-        val (dir, zipFile, displayName) = prepResult
 
         // Start the installer with the real terminal size
         terminalReady.await()
         val columns = emu.mColumns
         val rows = emu.mRows
-        // The name and path come from other apps, so never let the shell interpret them, and
-        // drop control characters from the name so it can't send escape sequences to the terminal
-        emu.appendLineOnMain("- Installing ${displayName.filterNot { it.isISOControl() }}")
+        emu.appendLineOnMain("- Installing ${approved.event.name}")
         val success = withContext(Dispatchers.IO) {
             runSuCommand(
                 emu, columns, rows,
@@ -190,7 +185,7 @@ class FlashViewModel(private val savedState: SavedStateHandle) : BaseViewModel()
         }
 
         Shell.cmd("cd /", "rm -rf $dir ${Const.TMPDIR}").submit()
-        _flashState.value = if (success) State.SUCCESS else State.FAILED
+        return success
     }
 
     fun saveLog() {

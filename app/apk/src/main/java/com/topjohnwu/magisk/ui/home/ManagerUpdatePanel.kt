@@ -5,48 +5,42 @@ import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.KitsuneRelease
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.utils.RequestInstall
+import com.topjohnwu.magisk.ui.component.MagiskDialog
+import com.topjohnwu.magisk.ui.component.MarkdownText
 import com.topjohnwu.magisk.ui.home.ManagerUpdates.Phase
 import kotlinx.coroutines.launch
 
@@ -56,7 +50,12 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    var automatic by remember { mutableStateOf(Config.managerUpdates) }
+    var notes by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(updates) {
+        updates.checkNotification()
+        onPauseOrDispose {}
+    }
     val permission = rememberLauncherForActivityResult(RequestInstall()) {
         // Several ROMs return RESULT_CANCELED even when the setting changed.
         scope.launch {
@@ -123,13 +122,20 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (state.phase) {
-            Phase.CHECKING, Phase.DOWNLOADING -> TextButton(onClick = updates::cancel) {
-                Text(stringResource(android.R.string.cancel))
+            Phase.CHECKING, Phase.DOWNLOADING -> TextButton(onClick = {
+                notes = false
+                updates.cancel()
+            }) {
+                Text(stringResource(if (state.phase == Phase.CHECKING) android.R.string.cancel else R.string.km6_update_pause))
             }
             Phase.VERIFYING -> Unit
             Phase.AVAILABLE -> FilledTonalButton(onClick = updates::download) {
-                val size = Formatter.formatShortFileSize(context, release!!.apk.size)
-                Text(stringResource(R.string.km_update_size, size))
+                if (state.partial) {
+                    Text(stringResource(R.string.km6_update_resume, state.progress))
+                } else {
+                    val size = Formatter.formatShortFileSize(context, release!!.apk.size)
+                    Text(stringResource(R.string.km_update_size, size))
+                }
             }
             Phase.READY -> FilledTonalButton(onClick = {
                 try {
@@ -140,7 +146,10 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
                     updates.installError(permission = true)
                 }
             }) { Text(stringResource(R.string.km_update_install)) }
-            else -> FilledTonalButton(onClick = updates::check) {
+            else -> FilledTonalButton(onClick = {
+                notes = false
+                updates.check()
+            }) {
                 val description = stringResource(R.string.km_update_check)
                 Text(
                     stringResource(R.string.km_update_check_short),
@@ -153,35 +162,46 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
                 Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.km_update_check))
             }
         }
-        TextButton(onClick = { openPage(release?.page ?: KitsuneRelease.releases) }) {
-            Icon(
-                painterResource(R.drawable.ic_github),
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.IconSize),
-            )
-            val description = stringResource(R.string.kitsune_releases)
-            Text(
-                stringResource(R.string.km_update_releases_short),
-                Modifier.padding(start = ButtonDefaults.IconSpacing)
-                    .clearAndSetSemantics { contentDescription = description },
-            )
+        if (state.partial && state.phase == Phase.AVAILABLE) {
+            IconButton(onClick = { confirmDiscard = true }) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.km6_update_discard))
+            }
+        }
+        if (release != null || (state.phase == Phase.IDLE && state.error == null)) {
+            TextButton(onClick = {
+                notes = true
+                if (release == null) updates.check()
+            }) { Text(stringResource(R.string.km6_update_changes)) }
+        } else if (!state.busy) {
+            TextButton(onClick = { openPage(KitsuneRelease.releases) }) {
+                Text(stringResource(R.string.km_update_releases_short))
+            }
         }
     }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(automatic, role = Role.Switch) {
-            Config.managerUpdates = it
-            automatic = it
-            if (it && state.phase == Phase.IDLE) updates.check()
-        },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.km_update_at_start),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Switch(checked = automatic, onCheckedChange = null)
+    if (notes && release != null) {
+        MagiskDialog(
+            onDismissRequest = { notes = false },
+            title = release.version,
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = { notes = false },
+            neutralText = stringResource(R.string.kitsune_releases),
+            onNeutral = { openPage(release.page) },
+            scrollable = true,
+        ) {
+            if (release.notes.isBlank()) Text(stringResource(R.string.km6_update_no_notes))
+            else MarkdownText(release.notes)
+        }
+    }
+    if (confirmDiscard && state.partial && state.phase == Phase.AVAILABLE) {
+        MagiskDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = stringResource(R.string.km6_update_discard),
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = {
+                confirmDiscard = false
+                updates.discard()
+            },
+            onDismiss = { confirmDiscard = false },
+        ) { Text(stringResource(R.string.km6_update_discard_message)) }
     }
 }

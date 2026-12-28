@@ -23,9 +23,10 @@ data class RepositoryRelease(
     val draft: Boolean,
     @param:Json(name = "published_at") val published: String?,
     val assets: List<ReleaseFile>,
+    val body: String? = null,
 )
 
-data class ManagerRelease(val tag: String, val apk: ReleaseFile, val code: Int) {
+data class ManagerRelease(val tag: String, val apk: ReleaseFile, val code: Int, val notes: String = "") {
     val version get() = tag.removePrefix("v")
     val page get() = "${KitsuneRelease.releases}/tag/$tag"
     val hash get() = requireNotNull(apk.digest).removePrefix("sha256:")
@@ -55,7 +56,7 @@ object ManagerPolicy {
         val core = requireNotNull(config.getProperty("magisk.versionCode")?.toIntOrNull())
         val revision = requireNotNull(config.getProperty("magisk.kitsuneRevision")?.toIntOrNull())
         require(core in 1..20_999_999 && revision in 1..99)
-        return ManagerRelease(release.tag, apk, core * 100 + revision)
+        return ManagerRelease(release.tag, apk, core * 100 + revision, release.body.orEmpty().trim())
     }
 
     fun verifyPackage(release: ManagerRelease, installedCode: Long, installedSigner: String?,

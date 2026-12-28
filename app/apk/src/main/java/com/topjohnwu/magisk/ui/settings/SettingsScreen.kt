@@ -185,6 +185,8 @@ fun SettingsContent(
                         onColorModeSelected = onColorModeSelected,
                     )
                 }
+                Column { ManagerTools() }
+                Column { com.topjohnwu.magisk.ui.home.ManagerUpdateSettings() }
                 if (uiState.hasRootSections) {
                     Column {
                         AppSettingsSection(
@@ -240,7 +242,13 @@ fun SettingsContent(
                     }
                 }
                 Column {
-                    dev.kitsunemask.bridge.DebugAccessCard()
+                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                    val context = LocalContext.current
+                    com.topjohnwu.magisk.ui.home.ProjectCard { url ->
+                        runCatching { uriHandler.openUri(url) }.onFailure {
+                            android.widget.Toast.makeText(context, CoreR.string.not_available, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             },
         )

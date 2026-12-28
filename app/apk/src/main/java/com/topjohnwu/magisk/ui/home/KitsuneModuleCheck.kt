@@ -102,31 +102,7 @@ fun KitsuneModuleCheck(modifier: Modifier = Modifier) {
             result?.let { report ->
                 val ordinary = report is ModuleZipCheck.Module &&
                     report.extensions.isEmpty() && report.unconfirmed.isEmpty()
-                val message = when (report) {
-                    is ModuleZipCheck.Module -> {
-                        val notes = mutableListOf<String>()
-                        if (report.skipMount) {
-                            notes.add(stringResource(R.string.kitsune_check_skip))
-                        } else if (report.assets.isNotEmpty()) {
-                            val visible = report.assets - report.unconfirmed
-                            if (visible.isNotEmpty()) {
-                                notes.add(stringResource(R.string.kitsune_check_assets, visible.sorted().joinToString()))
-                            }
-                            if (report.unconfirmed.isNotEmpty()) {
-                                notes.add(stringResource(R.string.kitsune_check_unconfirmed, report.unconfirmed.sorted().joinToString()))
-                            }
-                        }
-                        if (report.extensions.isNotEmpty()) {
-                            notes.add(stringResource(R.string.kitsune_check_unsupported, report.extensions.joinToString()))
-                        }
-                        if (notes.isEmpty()) stringResource(R.string.kitsune_check_standard)
-                        else notes.joinToString("\n")
-                    }
-                    ModuleZipCheck.Invalid -> stringResource(R.string.kitsune_check_invalid)
-                    ModuleZipCheck.Unreadable -> stringResource(R.string.kitsune_check_unreadable)
-                    ModuleZipCheck.MissingManifest -> stringResource(R.string.kitsune_check_missing)
-                    ModuleZipCheck.TooLarge -> stringResource(R.string.kitsune_check_limit)
-                }
+                val message = moduleLayoutSummary(report)
                 Text(
                     message,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -150,4 +126,31 @@ fun KitsuneModuleCheck(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Show legacy Kitsune layout details for both the ZIP inspector and the installation preview. */
+@Composable
+internal fun moduleLayoutSummary(layout: ModuleZipCheck): String = when (layout) {
+    is ModuleZipCheck.Module -> {
+        val notes = mutableListOf<String>()
+        if (layout.skipMount) {
+            notes += stringResource(R.string.kitsune_check_skip)
+        } else if (layout.assets.isNotEmpty()) {
+            val visible = layout.assets - layout.unconfirmed
+            if (visible.isNotEmpty()) {
+                notes += stringResource(R.string.kitsune_check_assets, visible.sorted().joinToString())
+            }
+            if (layout.unconfirmed.isNotEmpty()) {
+                notes += stringResource(R.string.kitsune_check_unconfirmed, layout.unconfirmed.sorted().joinToString())
+            }
+        }
+        if (layout.extensions.isNotEmpty()) {
+            notes += stringResource(R.string.kitsune_check_unsupported, layout.extensions.joinToString())
+        }
+        if (notes.isEmpty()) stringResource(R.string.kitsune_check_standard) else notes.joinToString("\n")
+    }
+    ModuleZipCheck.Invalid -> stringResource(R.string.kitsune_check_invalid)
+    ModuleZipCheck.Unreadable -> stringResource(R.string.kitsune_check_unreadable)
+    ModuleZipCheck.MissingManifest -> stringResource(R.string.kitsune_check_missing)
+    ModuleZipCheck.TooLarge -> stringResource(R.string.kitsune_check_limit)
 }
