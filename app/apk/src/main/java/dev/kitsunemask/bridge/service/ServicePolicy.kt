@@ -183,7 +183,7 @@ object ServicePolicy {
 }
 
 /** In-memory per-UID grants. Deadlines use SystemClock.elapsedRealtime() values. */
-class GrantBook {
+internal class GrantBook(private val events: PermissionEvents? = null) {
     data class Entry(
         val uid: Int,
         val pkg: String,
@@ -208,14 +208,25 @@ class GrantBook {
         require(ServicePolicy.validDuration(durationMs)) { "Invalid grant duration" }
         val deadline = if (durationMs == 0L) null else now + durationMs
         entries[uid] = Entry(uid, pkg, label, false, now, deadline, installTime)
+        events?.record(AccessAction.GRANTED, pkg, durationMs)
     }
 
     fun deny(uid: Int, pkg: String, label: String, now: Long, installTime: Long) {
         require(ServicePolicy.isAppUid(uid) && ServicePolicy.validPackageName(pkg)) { "Invalid grant identity" }
         entries[uid] = Entry(uid, pkg, label, true, now, null, installTime)
+        events?.record(AccessAction.BLOCKED, pkg)
     }
 
-    fun revoke(uid: Int): Boolean = entries.remove(uid) != null
+    fun revoke(uid: Int, invalidated: Boolean = false): Boolean {
+        val entry = entries.remove(uid) ?: return false
+        val action = when {
+            invalidated -> AccessAction.INVALIDATED
+            entry.denied -> AccessAction.UNBLOCKED
+            else -> AccessAction.REVOKED
+        }
+        events?.record(action, entry.pkg)
+        return true
+    }
 
     fun isAllowed(uid: Int, pkg: String, now: Long, installTime: Long?): Boolean {
         val entry = get(uid, now) ?: return false
@@ -227,7 +238,9 @@ class GrantBook {
         val expired = entries.values.filter {
             !it.denied && it.deadline != null && now >= it.deadline
         }.map { it.uid }
-        expired.forEach { entries.remove(it) }
+        expired.forEach { uid ->
+            entries.remove(uid)?.let { events?.record(AccessAction.EXPIRED, it.pkg) }
+        }
         return expired
     }
 
@@ -241,7 +254,7 @@ class GrantBook {
  * Coalesces concurrent permission requests per UID into one prompt with a fixed
  * 60-second deadline so every requesting process receives a callback.
  */
-class PromptBook {
+internal class PromptBook(private val events: PermissionEvents? = null) {
     data class Requester(val pid: Int, val requestCode: Int)
     data class Prompt(
         val id: Int,
@@ -265,7 +278,10 @@ class PromptBook {
                 return existing.id
             }
         }
-        if (prompts.size >= ServicePolicy.MAX_PROMPTS) return -1
+        if (prompts.size >= ServicePolicy.MAX_PROMPTS) {
+            events?.record(AccessAction.NOT_GRANTED, pkg)
+            return -1
+        }
         val id = nextId++
         if (nextId == Int.MAX_VALUE) nextId = 1
         val prompt = Prompt(
@@ -274,6 +290,7 @@ class PromptBook {
         )
         prompts[id] = prompt
         byUid[uid] = id
+        events?.record(AccessAction.REQUESTED, pkg)
         return id
     }
 
@@ -301,6 +318,7 @@ class PromptBook {
             val prompt = prompts.remove(id) ?: continue
             if (byUid[prompt.uid] == id) byUid.remove(prompt.uid)
             result.add(prompt)
+            events?.record(AccessAction.TIMED_OUT, prompt.pkg)
         }
         return result
     }

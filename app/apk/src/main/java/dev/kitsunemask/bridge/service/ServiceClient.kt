@@ -10,7 +10,9 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
 import android.os.RemoteException
+import android.os.SystemClock
 import androidx.core.content.getSystemService
+import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.R
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -32,7 +34,12 @@ data class ServiceUiState(
     val serverPid: Int = 0,
     val grants: List<GrantView> = emptyList(),
     val prompts: List<PromptView> = emptyList(),
-)
+) {
+    internal fun matchesServer(expectedPid: Int) = running && expectedPid > 0 && serverPid == expectedPid
+
+    internal fun matchesPrompt(id: Int, expectedPid: Int, now: Long) =
+        matchesServer(expectedPid) && prompts.any { it.id == id && it.deadline > now }
+}
 
 /**
  * Manager-process view of the standalone service. Holds a direct IBinder to the
@@ -41,9 +48,12 @@ data class ServiceUiState(
  * immediately shows the server's authoritative grant list.
  */
 object ServiceClient {
+    const val EXTRA_PROMPT_ID = "kitsune.service.prompt_id"
+    const val EXTRA_SERVER_PID = "kitsune.service.server_pid"
     private const val TAG = "KitsuneService"
     private const val NOTIF_CHANNEL = "kitsune_service"
-    private const val NOTIF_ID = 0x4B31
+    private const val NOTIF_TAG = "kitsune_service_prompt"
+    private const val LEGACY_NOTIF_ID = 0x4B31
 
     private val mutableState = MutableStateFlow(ServiceUiState())
     val state: StateFlow<ServiceUiState> = mutableState.asStateFlow()
@@ -57,11 +67,23 @@ object ServiceClient {
 
     @Volatile private var appContext: Context? = null
     @Volatile private var uiResumed: Boolean = false
-    private val notifiedPrompts = HashSet<Int>()
+    private val notifiedPrompts = HashMap<Int, Int>() // prompt ID -> serving PID
+    private var clearedOrphans = false
+    private val pollLock = Any()
+    private val history = PermissionHistory { requireNotNull(appContext) }
+    internal val historyState = history.updates
 
     fun setUiResumed(value: Boolean) {
         uiResumed = value
-        if (value) cancelNotification()
+        scope.launch { updateNotifications() }
+    }
+
+    internal suspend fun clearHistory() = withContext(Dispatchers.IO) {
+        if (appContext != null) synchronized(pollLock) {
+            // Include any decisions still waiting for the next periodic poll.
+            pollNow()
+            history.clear()
+        }
     }
 
     fun start(context: Context) {
@@ -91,6 +113,7 @@ object ServiceClient {
                 return
             }
             binder = newBinder
+            mutableState.value = ServiceUiState()
         }
         scope.launch { pollNow() }
     }
@@ -115,8 +138,9 @@ object ServiceClient {
             if (target != null && current != null && target !== current) return
             unlinkWatchedLocked()
             binder = null
+            mutableState.value = ServiceUiState()
         }
-        mutableState.value = ServiceUiState()
+        scope.launch { updateNotifications() }
     }
 
     private fun onBinderGone(dead: IBinder) {
@@ -130,19 +154,26 @@ object ServiceClient {
         return null
     }
 
-    private fun pollNow() {
-        val b = currentBinder()
-        if (b == null) {
-            if (mutableState.value.running) mutableState.value = ServiceUiState()
-            return
-        }
+    // Serialize the read/ack cycle across periodic polls, immediate refreshes and clear.
+    private fun pollNow(): Unit = synchronized(pollLock) {
+        if (appContext == null) return
+        val cursor = history.cursor()
+        val b = currentBinder() ?: return updateNotifications()
         try {
-            val snapshot = controlCall(b, ServicePolicy.TX_STATE, {}) { readStateBundle(it) } ?: return
-            mutableState.value = snapshot
-            updateNotifications(snapshot)
+            val (snapshot, batch) = controlCall(b, ServicePolicy.TX_STATE, {
+                it.writeString(cursor)
+            }, ::readStateBundle) ?: return
+            synchronized(lock) {
+                if (binder !== b) return
+                mutableState.value = snapshot
+            }
+            if (batch != null) history.receive(batch)
         } catch (e: Exception) {
             Timber.tag(TAG).d(e, "State poll failed")
             if (!b.pingBinder()) detachIfSame(b)
+        } finally {
+            // Even a failed refresh must retire expired requests on Android 7.
+            updateNotifications()
         }
     }
 
@@ -167,7 +198,7 @@ object ServiceClient {
         }
     }
 
-    private fun readStateBundle(parcel: Parcel): ServiceUiState? {
+    private fun readStateBundle(parcel: Parcel): Pair<ServiceUiState, PermissionBatch?>? {
         val bundle = parcel.readBundle(Bundle::class.java.classLoader) ?: return null
         val uid = bundle.getInt("uid", -1)
         val mode = when (bundle.getString("mode")) {
@@ -206,7 +237,11 @@ object ServiceClient {
                 item.getLong("deadline", 0L),
             )
         }
-        return ServiceUiState(true, mode, bundle.getInt("pid", 0), grants, prompts)
+        val batch = PermissionBatch.decode(
+            bundle.getString("historyCursor"),
+            bundle.getStringArrayList("historyEvents").orEmpty(),
+        )
+        return ServiceUiState(true, mode, bundle.getInt("pid", 0), grants, prompts) to batch
     }
 
     @Suppress("DEPRECATION")
@@ -220,9 +255,14 @@ object ServiceClient {
 
     suspend fun refresh() = withContext(Dispatchers.IO) { pollNow() }
 
-    suspend fun respondPrompt(id: Int, allow: Boolean, durationMs: Long): Boolean {
+    suspend fun respondPrompt(id: Int, allow: Boolean, durationMs: Long, expectedPid: Int): Boolean {
         val ok = withContext(Dispatchers.IO) {
             val b = currentBinder() ?: return@withContext false
+            synchronized(lock) {
+                if (binder !== b || !mutableState.value.matchesPrompt(id, expectedPid, SystemClock.elapsedRealtime())) {
+                    return@withContext false
+                }
+            }
             try {
                 controlCall(b, ServicePolicy.TX_RESPOND_PROMPT, {
                     it.writeInt(id)
@@ -237,9 +277,12 @@ object ServiceClient {
         return ok
     }
 
-    suspend fun setGrant(uid: Int, pkg: String?, action: Int, durationMs: Long): Boolean {
+    suspend fun setGrant(uid: Int, pkg: String?, action: Int, durationMs: Long, expectedPid: Int): Boolean {
         val ok = withContext(Dispatchers.IO) {
             val b = currentBinder() ?: return@withContext false
+            synchronized(lock) {
+                if (binder !== b || !mutableState.value.matchesServer(expectedPid)) return@withContext false
+            }
             try {
                 controlCall(b, ServicePolicy.TX_SET_GRANT, {
                     it.writeInt(uid)
@@ -297,67 +340,93 @@ object ServiceClient {
         }
     }
 
-    private fun updateNotifications(snapshot: ServiceUiState) {
+    private fun updateNotifications() {
         val context = appContext ?: return
-        val activeIds = snapshot.prompts.map { it.id }.toSet()
         synchronized(notifiedPrompts) {
-            notifiedPrompts.retainAll(activeIds)
-            if (snapshot.prompts.isEmpty()) {
-                cancelNotification()
-                return
+            val snapshot = mutableState.value
+            val now = SystemClock.elapsedRealtime()
+            val live = snapshot.prompts.filter {
+                !uiResumed && snapshot.serverPid > 0 && it.deadline > now
             }
-            if (uiResumed) return
-            for (prompt in snapshot.prompts) {
-                if (prompt.id in notifiedPrompts) continue
-                notifiedPrompts.add(prompt.id)
-                postPromptNotification(context, prompt)
+            if (clearedOrphans && notifiedPrompts.isEmpty() && live.isEmpty()) return
+            val manager = context.getSystemService<NotificationManager>() ?: return
+            try {
+                if (!clearedOrphans) {
+                    // A previous manager process may have died while a request was open.
+                    manager.cancel(LEGACY_NOTIF_ID)
+                    manager.activeNotifications.filter { it.tag == NOTIF_TAG }.forEach {
+                        manager.cancel(NOTIF_TAG, it.id)
+                    }
+                    clearedOrphans = true
+                }
+                val stale = notifiedPrompts.filter { (id, pid) ->
+                    pid != snapshot.serverPid || live.none { it.id == id }
+                }
+                for (id in stale.keys) {
+                    manager.cancel(NOTIF_TAG, id)
+                    notifiedPrompts.remove(id)
+                }
+                for (prompt in live) {
+                    if (prompt.id in notifiedPrompts) continue
+                    if (!manager.areNotificationsEnabled()) return
+                    if (postPromptNotification(context, manager, snapshot, prompt)) {
+                        notifiedPrompts[prompt.id] = snapshot.serverPid
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "Could not update permission notifications")
             }
         }
     }
 
-    private fun cancelNotification() {
-        runCatching { appContext?.getSystemService<NotificationManager>()?.cancel(NOTIF_ID) }
-    }
-
-    private fun postPromptNotification(context: Context, prompt: PromptView) {
-        val manager = context.getSystemService<NotificationManager>() ?: return
-        if (!manager.areNotificationsEnabled()) return
-        val modeText = if (currentBinder() != null && mutableState.value.mode == ServiceMode.ROOT) {
+    private fun postPromptNotification(
+        context: Context,
+        manager: NotificationManager,
+        snapshot: ServiceUiState,
+        prompt: PromptView,
+    ): Boolean {
+        val modeText = if (snapshot.mode == ServiceMode.ROOT) {
             context.getString(R.string.km_service_mode_root)
         } else {
             context.getString(R.string.km_service_mode_adb)
         }
-        try {
-            if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(NotificationChannel(
-                    NOTIF_CHANNEL,
-                    context.getString(R.string.km_service_channel),
-                    NotificationManager.IMPORTANCE_HIGH,
-                ))
-            }
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                ?: return
-            val pending = PendingIntent.getActivity(
-                context, 0, launch,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            val builder = if (Build.VERSION.SDK_INT >= 26) {
-                android.app.Notification.Builder(context, NOTIF_CHANNEL)
-            } else {
-                @Suppress("DEPRECATION")
-                android.app.Notification.Builder(context).setPriority(android.app.Notification.PRIORITY_HIGH)
-            }
-            val notification = builder
-                .setSmallIcon(R.drawable.ic_magisk_outline)
-                .setContentTitle(context.getString(R.string.km_service_prompt_title))
-                .setContentText("${prompt.label} · $modeText")
-                .setContentIntent(pending)
-                .setAutoCancel(true)
-                .build()
-            manager.notify(NOTIF_ID, notification)
-        } catch (e: Exception) {
-            Timber.tag(TAG).w(e, "Could not post permission notification")
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            ?.setAction("$NOTIF_TAG.${snapshot.serverPid}")
+            ?.putExtra(Const.Key.OPEN_SECTION, Const.Nav.SHIZUKU)
+            ?.putExtra(EXTRA_PROMPT_ID, prompt.id)
+            ?.putExtra(EXTRA_SERVER_PID, snapshot.serverPid)
+            ?: return false
+        val pending = PendingIntent.getActivity(
+            context, prompt.id, launch,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(NotificationChannel(
+                NOTIF_CHANNEL,
+                context.getString(R.string.km_service_channel),
+                NotificationManager.IMPORTANCE_HIGH,
+            ))
+            android.app.Notification.Builder(context, NOTIF_CHANNEL)
+                .setTimeoutAfter((prompt.deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+        } else {
+            @Suppress("DEPRECATION")
+            android.app.Notification.Builder(context).setPriority(android.app.Notification.PRIORITY_HIGH)
+        }
+        val notification = builder
+            .setSmallIcon(R.drawable.ic_magisk_outline)
+            .setContentTitle(context.getString(R.string.km_service_prompt_title))
+            .setContentText("${prompt.label} · $modeText")
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        return try {
+            manager.notify(NOTIF_TAG, prompt.id, notification)
+            true
+        } catch (_: SecurityException) {
+            // Notification permission can be withdrawn between the check and notify().
+            false
         }
     }
 }

@@ -15,15 +15,16 @@
 > **Use a dedicated Android emulator and keep a clean backup.** Installation and recovery on physical devices are untested. Do not flash this build on a phone.
 
 <p align="center">
-  <img src="images/front-en.png" width="32%" alt="Home screen with the option to start Shizuku via Wi-Fi">
+  <img src="images/front-en.png" width="32%" alt="Shizuku section in Kitsune Mask">
   <img src="images/theme-en.png" width="32%" alt="Color mode picker in the dark theme">
   <img src="images/zip-en.png" width="32%" alt="Module ZIP inspection result before installation">
 </p>
 
 ## Features
 
+- **[Shizuku](PACKAGES.md).** Start the service through ADB without root or through Magisk with root. Grant or revoke access under **Service** and review requests and decisions under **History**.
+- **Logs.** Search the log and save matching entries to a file. Without Magisk, you see entries from the current Kitsune process. Clearing them hides them in Kitsune and leaves the Android system log intact.
 - **Superuser.** Grant root access for a few minutes or until you revoke it. Protect approval with your screen lock or biometrics.
-- **[Shizuku](PACKAGES.md).** Start the service through ADB without root or through Magisk with root. Choose which apps can connect and for how long.
 - **[Modules](STATUS.md#совместимость-модулей).** Inspect the ZIP layout before installing a module. Kitsune recognizes legacy resources under `root/`. A valid layout does not guarantee that a module is safe.
 
 ## Getting started
@@ -37,11 +38,11 @@
 
 Use the owner profile on Android 11 or later. Connect to a trusted Wi-Fi network and enable Developer options.
 
-1. In the **Shizuku service** card, tap **Start via Wi-Fi**. Allow notifications and local network access when prompted.
+1. Open **Shizuku → Service** and tap **Start via Wi-Fi**. Allow notifications and local network access when prompted.
 2. In Developer options, turn on **Wireless debugging** and select **Pair device with pairing code**.
 3. Keep the dialog open. When Kitsune finds the service, expand its notification, tap **Enter code** and submit the six digits.
 
-Tap the running service's heading to manage app permissions. If discovery fails, tap **More** and follow the [manual pairing guide](PACKAGES.md#запуск-по-wi-fi).
+Next time, tap **Start via Wi-Fi** again. If wireless debugging is on and Android still trusts Kitsune, the service starts without opening Settings or asking for another code. If discovery fails, tap **More** and follow the [manual pairing guide](PACKAGES.md#запуск-по-wi-fi).
 
 </details>
 

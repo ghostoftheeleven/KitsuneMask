@@ -65,6 +65,7 @@ object Const {
 
     object Nav {
         const val HOME = "home"
+        const val SHIZUKU = "shizuku"
         const val SETTINGS = "settings"
         const val MODULES = "modules"
         const val SUPERUSER = "superuser"

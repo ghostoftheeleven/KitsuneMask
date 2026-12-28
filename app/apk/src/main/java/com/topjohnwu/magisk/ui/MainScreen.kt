@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.topjohnwu.magisk.R
@@ -65,6 +66,8 @@ import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.model.module.LocalModule
 import com.topjohnwu.magisk.ui.home.HomeScreen
 import com.topjohnwu.magisk.ui.home.HomeViewModel
+import com.topjohnwu.magisk.ui.home.ShizukuScreen
+import com.topjohnwu.magisk.ui.home.shizukuAvailable
 import com.topjohnwu.magisk.ui.install.InstallViewModel
 import com.topjohnwu.magisk.ui.log.LogScreen
 import com.topjohnwu.magisk.ui.log.LogViewModel
@@ -81,12 +84,23 @@ import kotlinx.coroutines.launch
 import com.topjohnwu.magisk.core.R as CoreR
 
 enum class Tab(val titleRes: Int, val iconRes: Int) {
+    HOME(CoreR.string.section_home, R.drawable.ic_home),
+    SHIZUKU(CoreR.string.km_shizuku_tab, R.drawable.ic_shizuku),
     MODULES(CoreR.string.modules, R.drawable.ic_module),
     SUPERUSER(CoreR.string.superuser, CoreR.drawable.ic_superuser),
-    HOME(CoreR.string.section_home, R.drawable.ic_home),
     LOG(CoreR.string.logs, R.drawable.ic_bug),
     SETTINGS(CoreR.string.settings, R.drawable.ic_settings);
 }
+
+internal fun mainTabs(shizuku: Boolean, modules: Boolean, superuser: Boolean) =
+    Tab.entries.filter { tab ->
+        when (tab) {
+            Tab.SHIZUKU -> shizuku
+            Tab.MODULES -> modules
+            Tab.SUPERUSER -> superuser
+            else -> true
+        }
+    }
 
 @Composable
 fun MainScreen(
@@ -99,13 +113,7 @@ fun MainScreen(
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val visibleTabs = remember {
-        Tab.entries.filter { tab ->
-            when (tab) {
-                Tab.SUPERUSER -> Info.showSuperUser
-                Tab.MODULES -> Info.env.isActive && LocalModule.loaded()
-                else -> true
-            }
-        }
+        mainTabs(shizukuAvailable, Info.env.isActive && LocalModule.loaded(), Info.showSuperUser)
     }
     val initialPage = visibleTabs.indexOf(Tab.entries[initialTab]).coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { visibleTabs.size })
@@ -141,18 +149,20 @@ fun MainScreen(
         }
     )
 
-    // The collapsed rail needs 520dp (44dp top space, 96dp FAB header, 5 items, 44dp bottom) to
-    // show every item. In shorter windows use the bar, like the library does below 480dp.
+    // Reserve room for all destinations, including the sixth item on rooted devices.
     val systemBars = WindowInsets.systemBars
     val railHeight = LocalWindowInfo.current.containerDpSize.height -
         with(LocalDensity.current) { (systemBars.getTop(this) + systemBars.getBottom(this)).toDp() }
     val navType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo()).let {
-        if (it == NavigationSuiteType.WideNavigationRailCollapsed && railHeight < 520.dp) {
+        val needed = 520.dp + if (visibleTabs.size > 5) 64.dp else 0.dp
+        if (it == NavigationSuiteType.WideNavigationRailCollapsed && railHeight < needed) {
             NavigationSuiteType.ShortNavigationBarMedium
         } else it
     }
     val isBar = navType == NavigationSuiteType.ShortNavigationBarCompact ||
         navType == NavigationSuiteType.ShortNavigationBarMedium
+    val iconsOnly = isBar && LocalWindowInfo.current.containerDpSize.width <
+        76.dp * visibleTabs.size * LocalDensity.current.fontScale
     val showFab = (isModulesTab && moduleFabAction != null) || (isSuperuserTab && superuserFabAction != null)
     val hasFabTab = Tab.MODULES in visibleTabs || Tab.SUPERUSER in visibleTabs
 
@@ -183,11 +193,12 @@ fun MainScreen(
                     icon = {
                         Icon(
                             imageVector = ImageVector.vectorResource(tab.iconRes),
-                            // The label below already names the tab
-                            contentDescription = null,
+                            contentDescription = if (iconsOnly) stringResource(tab.titleRes) else null,
                         )
                     },
-                    label = { Text(stringResource(tab.titleRes)) },
+                    label = if (iconsOnly) null else ({
+                        Text(stringResource(tab.titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }),
                 )
             }
         },
@@ -290,8 +301,12 @@ fun MainScreen(
                         }
                         CollectNavEvents(vm, navigator)
                         CollectNavEvents(installVm, navigator)
-                        HomeScreen(vm, installVm)
+                        HomeScreen(vm, installVm, onOpenShizuku = {
+                            val target = visibleTabs.indexOf(Tab.SHIZUKU)
+                            if (target >= 0) scope.launch { pagerState.animateScrollToPage(target) }
+                        })
                     }
+                    Tab.SHIZUKU -> ShizukuScreen()
                     Tab.SUPERUSER -> {
                         val activity = LocalActivity.current as? ComponentActivity
                         val vm: SuperuserViewModel = superuserViewModel

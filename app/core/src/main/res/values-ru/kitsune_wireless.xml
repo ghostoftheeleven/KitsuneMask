@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_wifi_saved_hint">Если отладка по Wi-Fi включена, запустить службу можно без нового кода.</string>
+    <string name="km_wifi_reconnecting">Ищем беспроводную отладку. Если она выключена, включите её в параметрах разработчика.</string>
+    <string name="km_wifi_open_settings">Параметры разработчика</string>
+    <string name="km_wifi_check_notification">Оставьте окно сопряжения открытым и введите шесть цифр в уведомлении.</string>
+    <string name="km_wifi_settings_failed">Не удалось открыть настройки. Откройте параметры разработчика вручную и включите отладку по Wi-Fi.</string>
+    <string name="km_wifi_saved_timeout">Беспроводная отладка не найдена. Проверьте Wi-Fi, включите отладку и повторите попытку.</string>
+    <string name="km_wifi_saved_rejected">Не удалось подключиться повторно. В разделе «Беспроводная отладка» выберите сопряжение по коду.</string>
+    <string name="km_wifi_code_timeout">Время ввода кода истекло. Повторите запуск и запросите новый код.</string>
+    <string name="km_wifi_connect_timeout">Сопряжение выполнено, но порт подключения не найден. Выключите и снова включите отладку по Wi-Fi.</string>
+    <string name="km_wifi_launch_failed">Не удалось запустить службу. Проверьте отладку по Wi-Fi и повторите запуск.</string>
+    <string name="km_wifi_not_confirmed">Команда отправлена, но служба не ответила. Подождите несколько секунд и повторите запуск.</string>
+</resources>

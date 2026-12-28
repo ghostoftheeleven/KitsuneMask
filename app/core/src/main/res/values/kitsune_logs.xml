@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_logs_manager">Kitsune logs</string>
+    <string name="km_logs_buffer">Magisk (logcat)</string>
+    <string name="km_logs_manager_empty">New app logs will appear here.</string>
+    <string name="km_logs_empty">No log entries.</string>
+    <string name="km_logs_no_matches">No matching entries.</string>
+    <string name="km_logs_refresh">Refresh logs</string>
+    <string name="km_logs_read_failed">Could not read the log. Tap Refresh to try again.</string>
+    <string name="km_logs_clear_local">Clear displayed entries</string>
+    <string name="km_logs_hidden">Entries cleared in Kitsune. Android logs are unchanged.</string>
+    <string name="km_logs_clear_failed">Could not clear the log.</string>
+</resources>

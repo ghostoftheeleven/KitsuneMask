@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_logs_manager">Логи Kitsune</string>
+    <string name="km_logs_buffer">Буфер Magisk</string>
+    <string name="km_logs_manager_empty">Здесь появятся новые записи приложения.</string>
+    <string name="km_logs_empty">Записей пока нет.</string>
+    <string name="km_logs_no_matches">Совпадений нет.</string>
+    <string name="km_logs_refresh">Обновить логи</string>
+    <string name="km_logs_read_failed">Не удалось прочитать логи. Попробуйте обновить их ещё раз.</string>
+    <string name="km_logs_clear_local">Очистить показанные записи</string>
+    <string name="km_logs_hidden">Записи очищены в Kitsune. Системные логи не изменены.</string>
+    <string name="km_logs_clear_failed">Не удалось очистить логи.</string>
+</resources>

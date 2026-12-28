@@ -100,6 +100,7 @@ import com.topjohnwu.magisk.core.R as CoreR
 fun HomeScreen(
     viewModel: HomeViewModel,
     installVm: InstallViewModel,
+    onOpenShizuku: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -264,7 +265,7 @@ fun HomeScreen(
                     }
                 )
 
-                ShizukuServiceCard()
+                if (shizukuAvailable) ShizukuSummary(onOpenShizuku)
             },
             second = {
                 AppCard(

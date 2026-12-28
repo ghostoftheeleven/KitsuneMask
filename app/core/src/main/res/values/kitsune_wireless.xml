@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_wifi_saved_hint">If wireless debugging is on, you can start without a new code.</string>
+    <string name="km_wifi_reconnecting">Looking for wireless debugging. Turn it on in Developer options if needed.</string>
+    <string name="km_wifi_open_settings">Developer options</string>
+    <string name="km_wifi_check_notification">Keep the pairing dialog open and enter the six digits in the notification.</string>
+    <string name="km_wifi_settings_failed">Could not open Settings. Open Developer options manually and turn on wireless debugging.</string>
+    <string name="km_wifi_saved_timeout">Wireless debugging was not found. Check Wi-Fi and turn on wireless debugging before retrying.</string>
+    <string name="km_wifi_saved_rejected">Could not reconnect. In Wireless debugging, select Pair device with pairing code.</string>
+    <string name="km_wifi_code_timeout">Time to enter the code ran out. Start again and request a new code.</string>
+    <string name="km_wifi_connect_timeout">Paired, but no connection port was found. Toggle wireless debugging off and on, then retry.</string>
+    <string name="km_wifi_launch_failed">Could not start the service. Check wireless debugging and try again.</string>
+    <string name="km_wifi_not_confirmed">The start command was sent but the service did not respond. Wait a few seconds and try again.</string>
+</resources>

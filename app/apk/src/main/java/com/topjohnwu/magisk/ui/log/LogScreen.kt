@@ -29,8 +29,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,10 +47,12 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
@@ -58,7 +63,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -73,10 +80,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
-import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.ktx.timeDateFormat
 import com.topjohnwu.magisk.core.ktx.toTime
 import com.topjohnwu.magisk.core.model.su.SuLog
+import com.topjohnwu.magisk.core.repository.LogSource
 import com.topjohnwu.magisk.ui.component.onlyHorizontal
 import com.topjohnwu.magisk.ui.component.rememberExternalStoragePermissionLauncher
 import com.topjohnwu.magisk.ui.component.verticalScrollbar
@@ -91,16 +98,40 @@ fun LogScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val hasRoot = Info.env.isActive
+    val hasRoot = uiState.hasRoot
+    val source = uiState.source
     val tabTitles = listOf(
         stringResource(CoreR.string.superuser),
-        stringResource(CoreR.string.magisk)
+        stringResource(if (source == LogSource.MAGISK_BUFFER) CoreR.string.km_logs_buffer else CoreR.string.magisk)
     )
     val pagerState = rememberPagerState(pageCount = { tabTitles.size })
     val isMagiskLogPage = !hasRoot || pagerState.currentPage == 1
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val saveMagiskLog = rememberExternalStoragePermissionLauncher {
-        viewModel.saveMagiskLog()
+    var searching by remember(isMagiskLogPage, source) { mutableStateOf(false) }
+    var query by remember(isMagiskLogPage, source) { mutableStateOf("") }
+    val filter = query.trim()
+    val entries = remember(uiState.magiskLogEntries, filter) {
+        if (filter.isEmpty()) uiState.magiskLogEntries
+        else uiState.magiskLogEntries.filter { it.matches(filter) }
+    }
+    val suLogs = remember(uiState.suLogs, filter) {
+        if (filter.isEmpty()) uiState.suLogs.orEmpty()
+        else uiState.suLogs.orEmpty().filter {
+            it.appName.contains(filter, ignoreCase = true) ||
+                it.packageName.contains(filter, ignoreCase = true) ||
+                it.command.contains(filter, ignoreCase = true) ||
+                it.fromUid.toString().contains(filter)
+        }
+    }
+    val hasEntries = if (isMagiskLogPage) entries.isNotEmpty() else suLogs.isNotEmpty()
+    val saveLog = rememberExternalStoragePermissionLauncher {
+        if (isMagiskLogPage && source != null) viewModel.saveLog(source, entries)
+    }
+    val textEmptyMessage = when {
+        source == null -> CoreR.string.km_logs_read_failed
+        filter.isNotEmpty() -> CoreR.string.km_logs_no_matches
+        source == LogSource.MANAGER -> CoreR.string.km_logs_manager_empty
+        else -> CoreR.string.km_logs_empty
     }
 
     Scaffold(
@@ -118,26 +149,61 @@ fun LogScreen(
                 modifier = Modifier.background(headerContainerColor)
             ) {
                 TopAppBar(
-                    title = { Text(stringResource(CoreR.string.logs)) },
+                    title = {
+                        if (searching) {
+                            val requester = remember { FocusRequester() }
+                            TextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = { Text(stringResource(CoreR.string.hide_search)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().focusRequester(requester),
+                            )
+                            LaunchedEffect(requester) { requester.requestFocus() }
+                        } else {
+                            Text(
+                                stringResource(if (hasRoot) CoreR.string.logs else CoreR.string.km_logs_manager),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
                     actions = {
+                        if (!searching) {
+                            IconButton(onClick = viewModel::startLoading, enabled = !uiState.loading) {
+                                Icon(Icons.Default.Refresh, stringResource(CoreR.string.km_logs_refresh))
+                            }
+                            IconButton(onClick = { searching = true }, enabled = hasEntries) {
+                                Icon(Icons.Default.Search, stringResource(CoreR.string.hide_search))
+                            }
+                        }
                         if (isMagiskLogPage) {
-                            IconButton(onClick = saveMagiskLog) {
+                            IconButton(onClick = saveLog, enabled = entries.isNotEmpty()) {
                                 Icon(
                                     imageVector = Icons.Default.Download,
                                     contentDescription = stringResource(CoreR.string.menuSaveLog),
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = {
-                                if (isMagiskLogPage) viewModel.clearMagiskLog()
-                                else viewModel.clearLog()
+                        if (searching) {
+                            IconButton(onClick = { searching = false; query = "" }) {
+                                Icon(Icons.Default.Close, stringResource(CoreR.string.close))
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(CoreR.string.menuClearLog),
-                            )
+                        } else {
+                            val clearLabel = if (isMagiskLogPage && source?.cutoffKey != null) {
+                                CoreR.string.km_logs_clear_local
+                            } else {
+                                CoreR.string.menuClearLog
+                            }
+                            IconButton(
+                                enabled = hasEntries,
+                                onClick = {
+                                    if (!isMagiskLogPage) viewModel.clearSuLog()
+                                    else if (source != null) viewModel.clearTextLog(source)
+                                }
+                            ) {
+                                Icon(Icons.Default.Delete, stringResource(clearLabel))
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -178,7 +244,8 @@ fun LogScreen(
             }
         } else if (!hasRoot) {
             MagiskLogTab(
-                entries = uiState.magiskLogEntries,
+                entries = entries,
+                emptyMessage = textEmptyMessage,
                 nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                 contentPadding = padding,
                 modifier = Modifier
@@ -217,12 +284,18 @@ fun LogScreen(
                     ) {
                         when (page) {
                             0 -> SuLogTab(
-                                logs = uiState.suLogs,
+                                logs = suLogs,
+                                emptyMessage = when {
+                                    uiState.suLogs == null -> CoreR.string.km_logs_read_failed
+                                    filter.isNotEmpty() -> CoreR.string.km_logs_no_matches
+                                    else -> CoreR.string.km_logs_empty
+                                },
                                 nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                                 contentPadding = padding,
                             )
                             1 -> MagiskLogTab(
-                                entries = uiState.magiskLogEntries,
+                                entries = entries,
+                                emptyMessage = textEmptyMessage,
                                 nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                                 contentPadding = padding,
                             )
@@ -237,6 +310,7 @@ fun LogScreen(
 @Composable
 private fun SuLogTab(
     logs: List<SuLog>,
+    emptyMessage: Int,
     nestedScrollConnection: NestedScrollConnection,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -252,7 +326,7 @@ private fun SuLogTab(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(CoreR.string.log_data_none),
+                    text = stringResource(emptyMessage),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -417,6 +491,7 @@ private fun SuActionBadge(
 @Composable
 private fun MagiskLogTab(
     entries: List<MagiskLogEntry>,
+    emptyMessage: Int,
     nestedScrollConnection: NestedScrollConnection,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -432,7 +507,7 @@ private fun MagiskLogTab(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(CoreR.string.log_data_magisk_none),
+                    text = stringResource(emptyMessage),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -480,7 +555,7 @@ private fun MagiskLogCard(
     entry: MagiskLogEntry,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(entry) { mutableStateOf(false) }
 
     Card(
         onClick = { expanded = !expanded },

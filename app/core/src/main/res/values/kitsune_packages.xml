@@ -6,7 +6,6 @@
     <string name="km_service_mode_adb">ADB</string>
     <string name="km_service_mode_root">root</string>
     <string name="km_service_uid_pid">UID %1$d · PID %2$d</string>
-    <string name="km_service_intro">Allowed apps can run commands with service privileges. Access is separate from Superuser.</string>
     <string name="km_service_connect_help">Use the connection port on the main Wireless debugging screen.</string>
     <string name="km_service_start_adb">Start service</string>
     <string name="km_service_start_root">Start with root</string>
@@ -16,10 +15,8 @@
     <string name="km_service_starting">Starting service…</string>
     <string name="km_service_start_failed">Service did not start. Check pairing and port, or run the command from a computer.</string>
     <string name="km_service_stop">Stop</string>
-    <string name="km_service_grants_title">Access list (%1$d)</string>
-    <string name="km_service_apps_title">Apps using Shizuku API</string>
     <string name="km_service_apps_empty">No compatible apps found.</string>
-    <string name="km_service_grant_forever">Until revoked</string>
+    <string name="km_service_grant_session">Until service stops</string>
     <string name="km_service_grant_5m">5 min</string>
     <string name="km_service_grant_15m">15 min</string>
     <string name="km_service_grant_60m">1 hour</string>

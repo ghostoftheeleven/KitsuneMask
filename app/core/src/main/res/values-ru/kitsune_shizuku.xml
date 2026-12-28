@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_shizuku_service">Служба</string>
+    <string name="km_shizuku_history">История</string>
+    <string name="km_shizuku_request_ended">Запрос уже закрыт или время ответа истекло.</string>
+    <string name="km_shizuku_stopped">Служба остановлена</string>
+    <string name="km_shizuku_stop_title">Остановить Shizuku?</string>
+    <string name="km_shizuku_stop_body">Приложения отключатся. При следующем запуске доступ нужно будет выдать заново.</string>
+    <string name="km_shizuku_failed">Действие не выполнено. Проверьте состояние службы.</string>
+    <string name="km_shizuku_apps">Приложения</string>
+    <string name="km_shizuku_session">Все разрешения сбрасываются при остановке службы.</string>
+    <string name="km_shizuku_allowed">С доступом</string>
+    <string name="km_shizuku_other">Без доступа</string>
+    <string name="km_shizuku_empty">Нет подходящих приложений.</string>
+    <string name="km_shizuku_unblock">Снять запрет</string>
+    <string name="km_shizuku_change">Изменить срок</string>
+    <string name="km_shizuku_count">Доступ выдан %1$d из %2$d</string>
+    <string name="km_shizuku_need_start">Запустите службу, чтобы управлять доступом.</string>
+</resources>

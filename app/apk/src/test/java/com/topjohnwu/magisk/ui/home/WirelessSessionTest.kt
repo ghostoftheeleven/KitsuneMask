@@ -2,6 +2,7 @@ package com.topjohnwu.magisk.ui.home
 
 import com.topjohnwu.magisk.ui.home.WirelessEndpoint.CONNECT
 import com.topjohnwu.magisk.ui.home.WirelessEndpoint.PAIR
+import com.topjohnwu.magisk.ui.home.WirelessSession.Search
 import com.topjohnwu.magisk.ui.home.WirelessSession.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,74 @@ import org.junit.Test
 
 class WirelessSessionTest {
     private val session = WirelessSession(trySavedKey = false)
+
+    @Test
+    fun quickStartRequiresALocalKeyAndSkipsRejectedPairing() {
+        assertFalse(trySavedPairing(false, null))
+        assertTrue(trySavedPairing(true, null))
+        for (error in WirelessFailure.entries) {
+            assertFalse(trySavedPairing(false, error))
+        }
+        assertFalse(trySavedPairing(true, WirelessFailure.SAVED_REJECTED))
+        assertFalse(trySavedPairing(true, WirelessFailure.SEARCH_TIMEOUT))
+        assertFalse(trySavedPairing(true, WirelessFailure.PAIRING))
+        assertFalse(trySavedPairing(true, WirelessFailure.CODE_TIMEOUT))
+        assertTrue(trySavedPairing(true, WirelessFailure.SAVED_TIMEOUT))
+        assertTrue(trySavedPairing(true, WirelessFailure.CONNECT_TIMEOUT))
+    }
+
+    @Test
+    fun timeoutsIdentifyTheLastUnfinishedStep() {
+        assertEquals(Search.PAIR, session.search)
+        assertEquals(WirelessFailure.SEARCH_TIMEOUT, session.timeout)
+        session.discovered(PAIR, 41002)
+        assertEquals(WirelessFailure.CODE_TIMEOUT, session.timeout)
+        session.submit(session.promptId, "000012")
+        session.discovered(PAIR, null)
+        assertEquals(WirelessFailure.PAIRING, session.timeout)
+        session.pairingFinished(true)
+        assertEquals(WirelessFailure.CONNECT_TIMEOUT, session.timeout)
+        session.discovered(CONNECT, 41001)
+        assertEquals(WirelessFailure.START, session.timeout)
+        session.beginStart()
+        assertEquals(WirelessFailure.START, session.timeout)
+        session.commandSent()
+        session.discovered(CONNECT, 42001)
+        assertEquals(Step.CONFIRMING, session.step)
+        assertEquals(WirelessFailure.CONFIRMATION, session.timeout)
+        assertThrows(IllegalStateException::class.java) { session.beginStart() }
+        assertThrows(IllegalStateException::class.java) { session.commandSent() }
+    }
+
+    @Test
+    fun rejectedSavedKeyWaitsForANewPairingWithoutLooping() {
+        val saved = WirelessSession(trySavedKey = true)
+        assertEquals(Search.SAVED, saved.search)
+        assertEquals(WirelessFailure.SAVED_TIMEOUT, saved.timeout)
+        saved.discovered(CONNECT, 41001)
+        saved.beginStart()
+        saved.savedKeyRejected()
+        saved.discovered(CONNECT, null)
+        saved.discovered(CONNECT, 42001)
+        assertEquals(Step.SEARCH, saved.step)
+        assertEquals(Search.SAVED_REJECTED, saved.search)
+        assertEquals(WirelessFailure.SAVED_REJECTED, saved.timeout)
+        saved.discovered(PAIR, 41002)
+        assertEquals(WirelessFailure.CODE_TIMEOUT, saved.timeout)
+        saved.submit(saved.promptId, "123456")
+        saved.pairingFinished(false)
+        assertEquals(Search.PAIR_AGAIN, saved.search)
+        assertEquals(WirelessFailure.PAIRING, saved.timeout)
+    }
+
+    @Test
+    fun persistedFailureIgnoresUnknownValues() {
+        assertNull(WirelessFailure.restore(null))
+        assertNull(WirelessFailure.restore("unknown"))
+        for (error in WirelessFailure.entries) {
+            assertEquals(error, WirelessFailure.restore(error.name))
+        }
+    }
 
     @Test
     fun earlyConnectPortIsUsedOnlyAfterSuccessfulPairing() {

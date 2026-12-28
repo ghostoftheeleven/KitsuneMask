@@ -9,13 +9,18 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.SystemClock
+import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
+import androidx.core.content.edit
+import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.base.BaseService
 import com.topjohnwu.magisk.core.utils.LocaleSetting
 import com.topjohnwu.magisk.ui.MainActivity
+import com.topjohnwu.magisk.ui.home.WirelessSession.Search
 import com.topjohnwu.magisk.ui.home.WirelessSession.Step
 import dev.kitsunemask.bridge.WirelessService
 import dev.kitsunemask.bridge.service.ServiceClient
@@ -27,6 +32,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -42,6 +48,24 @@ private const val CANCEL = "kitsune.wifi.CANCEL"
 private const val REPLY = "kitsune.wifi.REPLY"
 private const val SESSION = "session"
 private const val PROMPT = "prompt"
+private const val RECONNECT = "reconnect"
+private const val LAST_FAILURE = "last_failure"
+
+@get:StringRes
+internal val WirelessFailure.message: Int get() = when (this) {
+    WirelessFailure.NOTIFICATIONS -> R.string.km_wifi_notifications
+    WirelessFailure.LOCAL_NETWORK -> R.string.km_wifi_permission
+    WirelessFailure.OPEN_SETTINGS -> R.string.km_wifi_settings_failed
+    WirelessFailure.DISCOVERY -> R.string.km_wifi_search_failed
+    WirelessFailure.SEARCH_TIMEOUT -> R.string.km_wifi_timeout
+    WirelessFailure.SAVED_TIMEOUT -> R.string.km_wifi_saved_timeout
+    WirelessFailure.SAVED_REJECTED -> R.string.km_wifi_saved_rejected
+    WirelessFailure.CODE_TIMEOUT -> R.string.km_wifi_code_timeout
+    WirelessFailure.PAIRING -> R.string.km_wifi_retry
+    WirelessFailure.CONNECT_TIMEOUT -> R.string.km_wifi_connect_timeout
+    WirelessFailure.START -> R.string.km_wifi_launch_failed
+    WirelessFailure.CONFIRMATION -> R.string.km_wifi_not_confirmed
+}
 
 @RequiresApi(30)
 internal fun Context.pairNotificationsEnabled(): Boolean {
@@ -53,15 +77,39 @@ internal fun Context.pairNotificationsEnabled(): Boolean {
         manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 }
 
-/** Runs only during a visible, user-initiated Settings round trip. */
+/** Runs only during a visible, user-initiated launch or pairing attempt. */
 @RequiresApi(30)
 internal class ShizukuWirelessPair : BaseService() {
     companion object {
         private val status = MutableStateFlow<Int?>(null)
         val progress = status.asStateFlow()
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, ShizukuWirelessPair::class.java).setAction(START))
+        private var failure: MutableStateFlow<WirelessFailure?>? = null
+
+        private fun preferences(context: Context) =
+            context.applicationContext.getSharedPreferences("wireless_launch", Context.MODE_PRIVATE)
+
+        @MainThread
+        fun lastFailure(context: Context): StateFlow<WirelessFailure?> {
+            return failure ?: MutableStateFlow(
+                WirelessFailure.restore(preferences(context).getString(LAST_FAILURE, null))
+            ).also { failure = it }
+        }
+
+        @MainThread
+        fun recordFailure(context: Context, issue: WirelessFailure?) {
+            preferences(context).edit { putString(LAST_FAILURE, issue?.name) }
+            failure?.value = issue
+        }
+
+        @MainThread
+        fun clearFailure(context: Context) = recordFailure(context, null)
+
+        fun start(context: Context, reconnect: Boolean) {
+            val intent = Intent(context, ShizukuWirelessPair::class.java)
+                .setAction(START)
+                .putExtra(RECONNECT, reconnect)
+            context.startForegroundService(intent)
         }
 
         fun cancel(context: Context) {
@@ -88,9 +136,9 @@ internal class ShizukuWirelessPair : BaseService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == START && !finished && session == null) {
             try {
-                startSearch()
+                startSearch(intent.getBooleanExtra(RECONNECT, false))
             } catch (_: RuntimeException) {
-                finish(R.string.km_wifi_search_failed)
+                finish(WirelessFailure.DISCOVERY)
             }
         } else if (session == null) {
             stopSelf()
@@ -103,31 +151,32 @@ internal class ShizukuWirelessPair : BaseService() {
         return START_NOT_STICKY
     }
 
-    private fun startSearch() {
-        if (!pairNotificationsEnabled()) return finish()
+    private fun startSearch(reconnect: Boolean) {
+        if (!pairNotificationsEnabled()) return finish(WirelessFailure.NOTIFICATIONS)
         manager.cancel(RESULT)
-        val message = R.string.km_wifi_search
+        val saved = reconnect && WirelessService.hasLocalKey(this)
+        val message = if (saved) R.string.km_wifi_reconnecting else R.string.km_wifi_search
         startForeground(NOTIFICATION, notification(message))
         status.value = message
+        session = WirelessSession(saved)
         ServiceClient.start(this)
         scope.launch {
             // Leave headroom under the platform's three-minute shortService limit.
             delay(150_000L)
-            finish(R.string.km_wifi_timeout)
+            finishTimedOut()
         }
         scope.launch {
             ServiceClient.state.first { it.running }
-            finish(R.string.km_wifi_started)
+            finish(started = true)
         }
         if (finished) return
-        session = WirelessSession(WirelessService.hasLocalKey(this))
         discovery = WirelessDiscovery(
             this,
             onPort = { endpoint, port ->
                 session?.discovered(endpoint, port)
                 advance()
             },
-            onFailure = { finish(R.string.km_wifi_search_failed) },
+            onFailure = { finish(WirelessFailure.DISCOVERY) },
         )
         discovery?.start()
     }
@@ -135,7 +184,12 @@ internal class ShizukuWirelessPair : BaseService() {
     private fun advance() {
         val current = session ?: return
         when (current.step) {
-            Step.SEARCH -> show(R.string.km_wifi_search)
+            Step.SEARCH -> show(when (current.search) {
+                Search.PAIR -> R.string.km_wifi_search
+                Search.SAVED -> R.string.km_wifi_reconnecting
+                Search.SAVED_REJECTED -> R.string.km_wifi_saved_rejected
+                Search.PAIR_AGAIN -> R.string.km_wifi_retry
+            })
             Step.CODE -> show(R.string.km_wifi_enter, current.promptId)
             Step.PAIRING -> show(R.string.km_wifi_pairing)
             Step.WAIT_CONNECT -> show(R.string.km_wifi_paired)
@@ -149,17 +203,19 @@ internal class ShizukuWirelessPair : BaseService() {
                     }
                     // A completed shell command alone does not establish a running service.
                     if (sent) {
+                        current.commandSent()
                         delay(12_000L)
-                        finish(R.string.km_service_start_failed)
+                        finishTimedOut()
                     } else if (current.paired) {
-                        finish(R.string.km_service_start_failed)
+                        finish(WirelessFailure.START)
                     } else {
                         current.savedKeyRejected()
+                        recordFailure(this@ShizukuWirelessPair, WirelessFailure.SAVED_REJECTED)
                         advance()
                     }
                 }
             }
-            Step.STARTING -> Unit
+            Step.STARTING, Step.CONFIRMING -> Unit
         }
     }
 
@@ -176,7 +232,8 @@ internal class ShizukuWirelessPair : BaseService() {
                 true
             }
             current.pairingFinished(paired)
-            if (!paired && current.step == Step.SEARCH) show(R.string.km_wifi_retry) else advance()
+            recordFailure(this@ShizukuWirelessPair, if (paired) null else WirelessFailure.PAIRING)
+            advance()
         }
     }
 
@@ -220,8 +277,10 @@ internal class ShizukuWirelessPair : BaseService() {
         // Switching activities dismisses Android's pairing dialog. Keep the
         // notification body inert until the flow is over.
         if (done) {
+            val open = Intent(this, MainActivity::class.java)
+                .putExtra(Const.Key.OPEN_SECTION, Const.Nav.SHIZUKU)
             builder.setContentIntent(PendingIntent.getActivity(
-                this, NOTIFICATION, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+                this, NOTIFICATION, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ))
         }
         if (prompt >= 0) {
@@ -246,27 +305,30 @@ internal class ShizukuWirelessPair : BaseService() {
         try {
             manager.notify(NOTIFICATION, notification(message, prompt))
         } catch (_: SecurityException) {
-            finish()
+            finish(WirelessFailure.NOTIFICATIONS)
         }
     }
 
-    private fun finish(result: Int? = null) {
+    private fun finish(issue: WirelessFailure? = null, started: Boolean = false) {
         if (finished) return
         finished = true
         session = null
         discovery?.close()
         scope.cancel()
+        if (issue != null || started) recordFailure(this, issue)
         status.value = null
         // Detaching can asynchronously repost the last foreground notification,
         // overwriting a result with the same ID on newer Android versions.
         stopForeground(STOP_FOREGROUND_REMOVE)
+        val result = if (started) R.string.km_wifi_started else issue?.message
         if (result != null) {
             runCatching { manager.notify(RESULT, notification(result, done = true)) }
         }
         stopSelf()
     }
 
-    override fun onTimeout(startId: Int) = finish(R.string.km_wifi_timeout)
+    private fun finishTimedOut() = finish(session?.timeout ?: WirelessFailure.SEARCH_TIMEOUT)
+    override fun onTimeout(startId: Int) = finishTimedOut()
 
     override fun onDestroy() {
         finish()

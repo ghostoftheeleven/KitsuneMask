@@ -1,10 +1,28 @@
 # Проверка Kitsune Mask 31.1
 
-[Выпуск](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.4) · [Установка на AVD](AVD.md) · [Обновление менеджера](UPDATES.md) · [Ограничения](STATUS.md)
+[Выпуск](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.5) · [Установка на AVD](AVD.md) · [Обновление менеджера](UPDATES.md) · [Ограничения](STATUS.md)
+
+## Alpha 5. Обновление менеджера с Alpha 4
+
+Проверен подписанный APK `Kitsune-Mask-31.1-alpha.5.apk`. [Метаданные выпуска](release.json) содержат размер, SHA-256 файла и отпечаток сертификата. Исходная Alpha 4 совпала с [публичным APK](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.4) по SHA-256. Проверки выполнены на изолированных AVD x86_64 со штатными образами Android.
+
+| Проверка | Результат |
+|---|---|
+| Пакет и подпись | `dev.kitsunemask.manager`, версия Android `3110004` → `3110005`, код Magisk `31100`. У каждого APK один подписант. SHA-256 сертификата совпадает и равен `2f585dabbf4a2f5e7b61a6b6c60b03a9d2d4d65c97b223a5fdc177ea5906917f` |
+| Android 16, API 36 | Установлена Alpha 4, выбран русский язык, скрыто предупреждение и включена проверка при запуске. После `adb install --no-incremental -r` сохранились UID, время первой установки, язык и оба параметра. Хеш установленного APK совпал с Alpha 5 |
+| Навигация | На Android 12, 16 и 17 видны «Главная», «Shizuku», «Логи», «Настройки». На Android 17 строка состояния на главной открыла раздел Shizuku. Снимки экрана на Android 16 доступны [на русском](images/front-ru.png) и [на английском](images/front-en.png) |
+| Wi-Fi, Android 17, API 37 | В параметрах разработчика выбрано сопряжение по коду. После ввода шести цифр в уведомлении служба запустилась с UID 2000. Остановка с подтверждением и повторный запуск создали новый процесс через сохранённое сопряжение. Повторный запуск оставил пользователя в Kitsune |
+| Доступ и история, Android 17 | Для Canta выдан доступ на 5 минут, проверены фильтр, таймер и отзыв. Обе записи сохранились после остановки службы и перезапуска менеджера. После очистки истории и нового запуска записи не вернулись |
+| Уведомления, Android 12, API 31 | После запуска службы через `service_command.py` запрос Install with Options открылся из уведомления с верными названием, пакетом и UID. В истории появились запрос и отказ |
+| Логи, Android 16 | Экспорт по поиску сохранил 35 строк, все совпали с запросом. После очистки и обновления прежние строки исчезли. В системном буфере Android остались записи приложения |
+| Сборка | Проверены четыре ABI. В APK после R8 найдены ServiceMain, UserServiceMain и Conscrypt. Служба сопряжения не экспортирована |
+| Тесты | Прошли 68 тестов Python, 87 тестов JVM в `:apk` и 13 в `:bridge`. Lint для `:apk`, `:core`, `:phone` и `:bridge` завершился с предупреждениями, без ошибок |
+
+В этой серии не проверялись физические телефоны, запуск на ARM, прошивка, восстановление и работа с активным Magisk. Проверка замены APK касается только менеджера. Разрешения приложений сбрасываются при остановке Shizuku.
 
 ## Alpha 4. Обновление менеджера с Alpha 3
 
-Проверен подписанный APK `Kitsune-Mask-31.1-alpha.4.apk`. Размер и SHA-256 записаны в [release.json](release.json). Исходный APK Alpha 3 совпал по SHA-256 с файлом в [выпуске](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.3).
+Проверен подписанный APK `Kitsune-Mask-31.1-alpha.4.apk`. Размер и SHA-256 записаны в [release.json для Alpha 4](https://github.com/ghostoftheeleven/KitsuneMask/blob/v31.1-kitsune.alpha.4/kitsune/release.json). Исходный APK Alpha 3 совпал по SHA-256 с файлом в [выпуске](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.3).
 
 | Проверка | Результат |
 |---|---|

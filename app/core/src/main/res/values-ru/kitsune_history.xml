@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_history_local">На устройстве хранятся последние %1$d событий.</string>
+    <string name="km_history_empty">Запросов и решений о доступе пока нет.</string>
+    <string name="km_history_search">Приложение или пакет</string>
+    <string name="km_history_reset_search">Очистить поиск</string>
+    <string name="km_history_all">Все</string>
+    <string name="km_history_no_matches">Событий по заданным условиям нет.</string>
+    <string name="km_history_failed">Не удалось прочитать или сохранить историю на устройстве. Некоторые события могут отсутствовать.</string>
+    <string name="km_history_clear">Очистить историю</string>
+    <string name="km_history_clear_title">Очистить всю историю доступа?</string>
+    <string name="km_history_clear_message">Все записи, в том числе скрытые фильтрами, будут удалены безвозвратно. Действующие разрешения сохранятся.</string>
+    <string name="km_history_requested">Запрошен доступ</string>
+    <string name="km_history_granted">Доступ разрешён · %1$s</string>
+    <string name="km_history_session">До отзыва или остановки службы</string>
+    <string name="km_history_declined">Запрос отклонён</string>
+    <string name="km_history_blocked">Доступ запрещён</string>
+    <string name="km_history_unblocked">Запрет снят</string>
+    <string name="km_history_revoked">Доступ отозван</string>
+    <string name="km_history_expired">Срок доступа истёк</string>
+    <string name="km_history_timeout">Время ожидания ответа истекло</string>
+    <string name="km_history_invalidated">Разрешение сброшено после неудачной проверки приложения</string>
+    <string name="km_history_not_granted">Не удалось предоставить доступ</string>
+</resources>

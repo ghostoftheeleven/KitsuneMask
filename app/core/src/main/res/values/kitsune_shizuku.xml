@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_shizuku_tab" translatable="false">Shizuku</string>
+    <string name="km_shizuku_service">Service</string>
+    <string name="km_shizuku_history">History</string>
+    <string name="km_shizuku_request_ended">This request has expired or was already answered.</string>
+    <string name="km_shizuku_stopped">Service stopped</string>
+    <string name="km_shizuku_stop_title">Stop Shizuku?</string>
+    <string name="km_shizuku_stop_body">Apps will disconnect. You will need to grant access again after the next start.</string>
+    <string name="km_shizuku_failed">Could not complete the action. Check the service status.</string>
+    <string name="km_shizuku_apps">Applications</string>
+    <string name="km_shizuku_session">All access ends when the service stops.</string>
+    <string name="km_shizuku_allowed">Allowed</string>
+    <string name="km_shizuku_other">No access</string>
+    <string name="km_shizuku_empty">No matching applications.</string>
+    <string name="km_shizuku_unblock">Unblock</string>
+    <string name="km_shizuku_change">Change duration</string>
+    <string name="km_shizuku_count">Access granted to %1$d of %2$d</string>
+    <string name="km_shizuku_need_start">Start the service to manage access.</string>
+</resources>

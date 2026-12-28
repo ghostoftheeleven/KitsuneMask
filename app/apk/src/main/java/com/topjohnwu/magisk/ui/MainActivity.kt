@@ -50,6 +50,9 @@ import com.topjohnwu.magisk.ui.deny.DenyListViewModel
 import com.topjohnwu.magisk.ui.flash.FlashScreen
 import com.topjohnwu.magisk.ui.flash.FlashUtils
 import com.topjohnwu.magisk.ui.flash.FlashViewModel
+import com.topjohnwu.magisk.ui.home.PromptTarget
+import com.topjohnwu.magisk.ui.home.ShizukuPrompts
+import com.topjohnwu.magisk.ui.home.shizukuAvailable
 import com.topjohnwu.magisk.ui.module.ActionScreen
 import com.topjohnwu.magisk.ui.module.ActionViewModel
 import com.topjohnwu.magisk.ui.navigation.LocalNavigator
@@ -59,6 +62,7 @@ import com.topjohnwu.magisk.ui.navigation.rememberNavigator
 import com.topjohnwu.magisk.ui.superuser.SuperuserDetailScreen
 import com.topjohnwu.magisk.ui.superuser.SuperuserGrantScreen
 import com.topjohnwu.magisk.ui.superuser.SuperuserGrantViewModel
+import dev.kitsunemask.bridge.service.ServiceClient
 import com.topjohnwu.magisk.ui.superuser.SuperuserViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +83,7 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
     private val intentState = MutableStateFlow(0)
     // A tab requested by a new intent while the activity is running (it's singleTask)
     private val tabRequest = MutableStateFlow<Int?>(null)
+    private val promptRequest = MutableStateFlow<PromptTarget?>(null)
     internal val showUnsupported = MutableStateFlow<List<Pair<Int, Int>>>(emptyList())
 
     override fun attachBaseContext(base: Context) {
@@ -120,11 +125,23 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
         }
 
         val initialTab = getRequestedTab(intent) ?: Tab.HOME.ordinal
+        promptRequest.value = requestedPrompt(intent)
 
         setContent {
             MagiskTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val navigator = rememberNavigator(Route.Main)
+                    val requestedTab by tabRequest.collectAsStateWithLifecycle()
+                    LaunchedEffect(requestedTab) {
+                        if (requestedTab == Tab.SHIZUKU.ordinal) {
+                            // Never interrupt a running installation or module action.
+                            while (navigator.current().let {
+                                it is Route.SuperuserDetail || it == Route.SuperuserGrant || it == Route.DenyList
+                            }) {
+                                if (!navigator.pop()) break
+                            }
+                        }
+                    }
                     CompositionLocalProvider(LocalNavigator provides navigator) {
                         HandleFlashIntent(navigator)
 
@@ -153,7 +170,6 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
                                     val superuserVm: SuperuserViewModel = viewModel(
                                         viewModelStoreOwner = this@MainActivity, factory = VMFactory
                                     )
-                                    val requestedTab by tabRequest.collectAsStateWithLifecycle()
                                     MainScreen(
                                         initialTab = initialTab,
                                         requestedTab = requestedTab,
@@ -225,6 +241,15 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
                     MainActivityDialogs(
                         unsupportedMessages = showUnsupported.collectAsStateWithLifecycle().value,
                     )
+                    if (shizukuAvailable) {
+                        val target by promptRequest.collectAsStateWithLifecycle()
+                        ShizukuPrompts(target) { handled ->
+                            if (promptRequest.compareAndSet(handled, null)) {
+                                intent.removeExtra(ServiceClient.EXTRA_PROMPT_ID)
+                                intent.removeExtra(ServiceClient.EXTRA_SERVER_PID)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -342,8 +367,16 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        promptRequest.value = requestedPrompt(intent)
         getRequestedTab(intent)?.let { tabRequest.value = it }
         intentState.value += 1
+    }
+
+    private fun requestedPrompt(intent: Intent?): PromptTarget? {
+        if (intent?.getStringExtra(Const.Key.OPEN_SECTION) != Const.Nav.SHIZUKU) return null
+        val id = intent.getIntExtra(ServiceClient.EXTRA_PROMPT_ID, 0)
+        val pid = intent.getIntExtra(ServiceClient.EXTRA_SERVER_PID, 0)
+        return if (id > 0 && pid > 0) PromptTarget(id, pid) else null
     }
 
     private fun getRequestedTab(intent: Intent?): Int? {
@@ -355,6 +388,7 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
         }
         return when (section) {
             Const.Nav.HOME -> Tab.HOME.ordinal
+            Const.Nav.SHIZUKU -> Tab.SHIZUKU.ordinal
             Const.Nav.SUPERUSER -> Tab.SUPERUSER.ordinal
             Const.Nav.MODULES -> Tab.MODULES.ordinal
             Const.Nav.SETTINGS -> Tab.SETTINGS.ordinal

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="km_history_local">Only the last %1$d events are kept on this device.</string>
+    <string name="km_history_empty">No access requests or decisions yet.</string>
+    <string name="km_history_search">App or package name</string>
+    <string name="km_history_reset_search">Clear search</string>
+    <string name="km_history_all">All</string>
+    <string name="km_history_adb" translatable="false">ADB</string>
+    <string name="km_history_root" translatable="false">root</string>
+    <string name="km_history_no_matches">No events match these filters.</string>
+    <string name="km_history_failed">Could not read or save the local history. Some events may be missing.</string>
+    <string name="km_history_clear">Clear history</string>
+    <string name="km_history_clear_title">Clear all access history?</string>
+    <string name="km_history_clear_message">This permanently deletes all entries, including those hidden by filters. Current permissions stay unchanged.</string>
+    <string name="km_history_requested">Access requested</string>
+    <string name="km_history_granted">Access granted · %1$s</string>
+    <string name="km_history_session">Until revoked or service stops</string>
+    <string name="km_history_declined">Request denied</string>
+    <string name="km_history_blocked">Access blocked</string>
+    <string name="km_history_unblocked">Block removed</string>
+    <string name="km_history_revoked">Access revoked</string>
+    <string name="km_history_expired">Access expired</string>
+    <string name="km_history_timeout">Request timed out</string>
+    <string name="km_history_invalidated">Permission reset after app verification failed</string>
+    <string name="km_history_not_granted">Could not grant access</string>
+</resources>

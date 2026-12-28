@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import moe.shizuku.api.BinderContainer
 import moe.shizuku.server.IRemoteProcess
@@ -62,12 +63,13 @@ internal class ShizukuServiceCore(
 
     private val lock = Any()
     private val sessions = HashMap<SessionKey, ClientSession>()
-    private val grants = GrantBook()
-    private val prompts = PromptBook()
+    private val events = PermissionEvents(mode)
+    private val grants = GrantBook(events)
+    private val prompts = PromptBook(events)
     private val stopped = AtomicBoolean(false)
     private val users = UserServiceController(context, managerApk, Handler(Looper.getMainLooper()))
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val pushExecutor = Executors.newSingleThreadExecutor { runnable ->
+    private val pushExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "KitsuneBinderPush").apply { isDaemon = true }
     }
     private val serverPid = Process.myPid()
@@ -86,7 +88,7 @@ internal class ShizukuServiceCore(
     private var notifiedManagerPid = -1
     private var lastManagerNotifyAt = 0L
     private var lastSlowSweep = 0L
-    private var watcher: ClientProcessWatcher? = null
+    @Volatile private var watcher: ClientProcessWatcher? = null
 
     private val sweeper = object : Runnable {
         override fun run() {
@@ -112,28 +114,27 @@ internal class ShizukuServiceCore(
             } catch (t: Throwable) {
                 Log.w(TAG, "Initial binder push / observer setup failed", t)
             }
-            while (!stopped.get()) {
-                try {
-                    Thread.sleep(5_000L)
-                } catch (_: InterruptedException) {
-                    break
-                }
-                if (stopped.get()) break
-                try {
-                    scanProcessesAndNotify()
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Process scan / manager notify failed", t)
-                }
-                try {
-                    users.sweep()
-                    checkManagerAlive()
-                    checkGrantPackages()
-                    if (SystemClock.elapsedRealtime() - clientsCacheAt > 20_000L) refreshClientsCache()
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Background sweep failed", t)
-                }
-            }
-            runCatching { watcher?.stop() }
+            if (stopped.get()) runCatching { watcher?.stop() }
+        }
+        // Leave the serial worker free for app starts, grants and manual refreshes
+        // between scans. All client cache mutations still run on this one thread.
+        pushExecutor.scheduleWithFixedDelay(::scanClients, 5L, 5L, TimeUnit.SECONDS)
+    }
+
+    private fun scanClients() {
+        if (stopped.get()) return
+        try {
+            scanProcessesAndNotify()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Process scan / manager notify failed", t)
+        }
+        try {
+            users.sweep()
+            checkManagerAlive()
+            checkGrantPackages()
+            if (SystemClock.elapsedRealtime() - clientsCacheAt > 20_000L) refreshClientsCache()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Background sweep failed", t)
         }
     }
 
@@ -562,6 +563,7 @@ internal class ShizukuServiceCore(
     private fun handleControl(code: Int, data: Parcel, reply: Parcel?) {
         when (code) {
             ServicePolicy.TX_STATE -> {
+                val cursor = if (data.dataAvail() > 0) data.readString() else null
                 val snapshot = synchronized(lock) {
                     val nowClean = now()
                     val grantsList = grants.snapshot(nowClean) { uid ->
@@ -575,6 +577,10 @@ internal class ShizukuServiceCore(
                         putString("mode", mode.wire)
                         putParcelableArrayList("grants", ArrayList(grantsList.map { it.toBundle() }))
                         putParcelableArrayList("prompts", ArrayList(promptList.map { it.toBundle() }))
+                        events.pendingAfter(cursor)?.let { batch ->
+                            putString("historyCursor", batch.cursor)
+                            putStringArrayList("historyEvents", ArrayList(batch.rows.map { it.encode() }))
+                        }
                     }
                     bundle
                 }
@@ -646,6 +652,9 @@ internal class ShizukuServiceCore(
             }
         }
         val effective = granted && allow
+        if (!effective) synchronized(lock) {
+            events.record(if (allow) AccessAction.NOT_GRANTED else AccessAction.DECLINED, prompt.pkg)
+        }
         for (requester in prompt.requesters) {
             val session = synchronized(lock) { sessions[SessionKey(prompt.uid, requester.pid)] }
             if (session != null) replyPermission(session, requester.requestCode, effective)
@@ -693,9 +702,9 @@ internal class ShizukuServiceCore(
         return true
     }
 
-    private fun revokeUid(uid: Int) {
+    private fun revokeUid(uid: Int, invalidated: Boolean = false) {
         val cancelled = synchronized(lock) {
-            grants.revoke(uid)
+            grants.revoke(uid, invalidated)
             prompts.cancelForUid(uid)
         }
         if (cancelled != null) {
@@ -922,11 +931,11 @@ internal class ShizukuServiceCore(
         for (view in snapshot) {
             val facts = findSolePackage(view.uid, view.pkg)
             if (facts == null) {
-                revokeUid(view.uid)
+                revokeUid(view.uid, invalidated = true)
                 continue
             }
             val entry = synchronized(lock) { grants.get(view.uid, now()) }
-            if (entry != null && entry.installTime != facts.installTime) revokeUid(view.uid)
+            if (entry != null && entry.installTime != facts.installTime) revokeUid(view.uid, invalidated = true)
         }
     }
 
