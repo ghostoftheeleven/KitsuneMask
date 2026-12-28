@@ -1,63 +1,99 @@
-<img src="images/kitsune.svg" alt="" width="96" align="right">
-
-# Kitsune Mask · Alpha 4
-
-[Русский](../README.MD) · [Download the APK and checksums](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.4) · [Test report](QA.md) · [Report a bug](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose)
-
-This independent community project brings features of [HuskyDG’s original Kitsune Mask](https://github.com/DamnVinhHung/Magisk/tree/1eecd4b8223a6ccae4006ec2267a44c95b62ecae) to the [Magisk v31.1 release](https://github.com/topjohnwu/Magisk/releases/tag/v31.1) by topjohnwu and contributors.
-
-> [!WARNING]
-> Use a dedicated Android SDK emulator with a clean backup. **Do not flash this alpha on a phone.** Physical devices and in-place migration from historical Kitsune, official Magisk or debug builds are untested. The different package names do not isolate system data.
+<h1 align="center">
+  <img src="images/banner.svg" width="100%" alt="Kitsune Mask">
+</h1>
 
 <p align="center">
-  <img src="images/home-alpha4-en.png" alt="Alpha 4 home screen on Android 17" width="30%">
-  <img src="images/guide-en.png" alt="AVD setup with the matching service on Android 12" width="30%">
+  <strong>A Magisk-based Android manager with a built-in Shizuku service</strong>
 </p>
 
-## Update the manager
+<p align="center">
+  <a href="https://github.com/ghostoftheeleven/KitsuneMask/releases"><strong>Download&nbsp;APK</strong></a>&emsp;<a href="AVD.md">Installation</a>
+  &emsp;<a href="../CHANGELOG.md">Changelog</a>&emsp;<a href="../README.MD">Русский</a>
+</p>
 
-**To upgrade from Alpha 3**, tap **Check for updates** on the home screen, select **Download APK** for Alpha 4, then tap **Install update** after verification. Confirm the update in Android. Both versions use the same package and signing certificate. Keep the existing app and its data in place.
+> [!WARNING]
+> **Use a dedicated Android emulator and keep a clean backup.** Installation and recovery on physical devices are untested. Do not flash this build on a phone.
 
-In Alpha 4 the **Updates** card uses the shorter labels **Check** and **Install**. Enable **Check at startup** to check GitHub Releases automatically, including prereleases. See [manager updates](UPDATES.md) for verification and older versions.
+<p align="center">
+  <img src="images/front-en.png" width="32%" alt="Home screen with the option to start Shizuku via Wi-Fi">
+  <img src="images/theme-en.png" width="32%" alt="Color mode picker in the dark theme">
+  <img src="images/zip-en.png" width="32%" alt="Module ZIP inspection result before installation">
+</p>
 
-The update installs manager `31.1-kitsune.alpha.4` (`dev.kitsunemask.manager`, Android version code `3110004`). To update the Magisk core on an emulator, prepare a [matching ramdisk](AVD.md) separately. Its module API code remains `31100`. You may need to restart the Shizuku service and grant apps access again after updating the manager.
+## Features
 
-## Included
+- **Superuser.** Grant root access for a few minutes or until you revoke it. Protect approval with your screen lock or biometrics.
+- **[Shizuku](PACKAGES.md).** Start the service through ADB without root or through Magisk with root. Choose which apps can connect and for how long.
+- **[Modules](STATUS.md#совместимость-модулей).** Inspect the ZIP layout before installing a module. Kitsune recognizes legacy resources under `root/`. A valid layout does not guarantee that a module is safe.
 
-- Kitsune icon and dark and light themes, system colors, English and Russian UI.
-- Manual Superuser approval for 1, 5, 10, 20, 30 or 60 minutes or until revoked. New grants require a single verified owner of the app UID. A confirmation expires after 10–60 seconds. Time limits affect future requests. Processes already running keep their permissions.
-- Optional screen lock or strong biometrics for sensitive changes. A request without an existing rule is denied. An optional, rate-limited notification takes the owner to the Superuser screen.
-- Optional revocation on launch or resume when any package sharing an owner app UID changes. An existing grant can still be effective until the manager checks it.
-- Read-only ZIP structure preview and support for selected static media, wallpapers, fonts and themes under `root/<partition>/`. Standard Magisk layout wins conflicts. ZIP inspection cannot prove that a module is safe.
-- [Shizuku service](PACKAGES.md). The home screen card runs the service in a separate process: shell (UID 2000, over Wi-Fi debugging or a computer command) or root (UID 0 through Magisk). It supports Shizuku API v13 — `ShizukuBinderWrapper`, `UserService` and `newProcess`. Any Shizuku API app can be approved in the card for 5, 15 or 60 minutes or until revoked/stopped. Grants live only in server memory. The card is available in the owner profile on Android 9 and later.
+## Getting started
 
-### What changed in Alpha 4
+1. Create an Android Virtual Device (AVD) and back it up before making changes. The manager supports Android 7 and later.
+2. Choose a build from [Releases](https://github.com/ghostoftheeleven/KitsuneMask/releases). Download its APK and `SHA256SUMS`, then [verify the APK](#verify-the-apk).
+3. Install the APK on the emulator. Shizuku can run through ADB on the stock image. For root and modules, prepare a [separate ramdisk with Magisk](AVD.md#установка-в-чистый-avd).
 
-The **Updates** card no longer repeats the app name. Tap the running **Shizuku service** heading to see apps and manage access.
+<details>
+<summary><strong>Start Shizuku over Wi-Fi</strong></summary>
 
-On Android 11 or later, tap **Start via Wi-Fi** in the **Shizuku service** card and allow notifications. In Developer options, enable **Wireless debugging** and select **Pair device with pairing code**. Leave the dialog open. When Kitsune detects the pairing service, expand its notification, tap **Enter code** and send the six digits. See [Wi-Fi setup and manual pairing](PACKAGES.md#запуск-по-wi-fi) (Russian).
+Use the owner profile on Android 11 or later. Connect to a trusted Wi-Fi network and enable Developer options.
 
-Alpha 3 introduced the Shizuku service in place of the two-client **App access** card and moved **ADB diagnostics** to Settings. To start ADB mode from a computer, use [service_command.py](service_command.py), which replaced `package_access.py`. See the [test report](QA.md) for coverage and limits.
+1. In the **Shizuku service** card, tap **Start via Wi-Fi**. Allow notifications and local network access when prompted.
+2. In Developer options, turn on **Wireless debugging** and select **Pair device with pairing code**.
+3. Keep the dialog open. When Kitsune finds the service, expand its notification, tap **Enter code** and submit the six digits.
 
-[Phone preview 02](PHONE.md) is a separate diagnostic app with a different package name. It cannot be upgraded to the main manager.
+Tap the running service's heading to manage app permissions. If discovery fails, tap **More** and follow the [manual pairing guide](PACKAGES.md#запуск-по-wi-fi).
 
-The daemon uses Magisk 31.1 permission rules and standard Zygisk. Zygisk defaults to off on API 24 emulators due to boot stalls seen during testing. Saved settings take precedence. MagiskHide, per-process SuList, early mount scripts, System Mode and manager repackaging are absent. See the [compatibility table](STATUS.md).
+</details>
 
-## Verify and test
+<details>
+<summary><strong>Update and keep your settings</strong></summary>
 
-1. Download `Kitsune-Mask-31.1-alpha.4.apk` and `SHA256SUMS` from the same release. Run `sha256sum --ignore-missing -c SHA256SUMS` beside the APK and check that its filename is followed by `OK`.
-2. With a trusted checkout of `v31.1-kitsune.alpha.4`, JDK and Android SDK Build Tools 37.0.0 on `PATH`, run `python3 -B kitsune/verify_apk.py --published /path/to/your.apk`. This checks the [pinned digest and certificate](release.json), package identity, versions and native components. No local APK build is required.
-3. Use a disposable AOSP `x86_64` virtual device. Preserve its clean disk and original SDK ramdisk. The [AVD procedure](AVD.md) covers the test setup and all three states checked by [avd_check.py](avd_check.py). Installing the manager alone leaves the core inactive. For an update, keep the same signing identity and cold boot with a matching ramdisk.
-4. To remove the installation, cold boot without the custom ramdisk or snapshots, verify manager-only state, and uninstall the package from Android Settings. Restore the offline AVD backup to remove module data and policies. Verify the stock state again.
+In **Updates**, tap **Check** → **Download APK** → **Install**. Confirm the update in Android. Keep the app installed and leave its data intact.
 
-**Certificate SHA-256**
+The update replaces only the manager. [Update the Magisk core](AVD.md#обновление-поверх-предыдущей-сборки) separately. If Shizuku stops, restart it and grant access to your apps again. The service stores these permissions in memory.
+
+In-place upgrades from the original Kitsune Mask, official Magisk or debug builds are unsupported. [Phone preview](PHONE.md) is a separate diagnostic app. See [manager updates](UPDATES.md) for details.
+
+</details>
+
+## Verify the APK
+
+Run this command in the directory containing the APK and `SHA256SUMS`. Check that the line for **the APK filename** ends in `OK`.
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+<details>
+<summary><strong>Signing certificate and full package verification</strong></summary>
+
+The manager's package name is `dev.kitsunemask.manager`. Compare the SHA-256 fingerprint of the signing certificate with the project's fingerprint.
 
 ```text
 2f585dabbf4a2f5e7b61a6b6c60b03a9d2d4d65c97b223a5fdc177ea5906917f
 ```
 
-The APK contains `x86`, `x86_64`, `arm64-v8a` and `armeabi-v7a` binaries. See the [test report](QA.md) for runtime coverage.
+In a trusted checkout, select **the tag matching your download**. Set `APK` to the path of the downloaded file. Run the following command from the repository root with Python, a JDK and the Android SDK Build Tools utilities `aapt2` and `apksigner` on your `PATH`.
 
-Use a recursive Git clone of `main` for development. To reproduce this release, check out `v31.1-kitsune.alpha.4` with its pinned submodules or use the [source archive](BUILD.md#архив-исходников).
+```sh
+python3 -B kitsune/verify_apk.py --published "$APK"
+```
 
-[Build instructions](BUILD.md) · [Upstream integration](UPSTREAM.md) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md) · [GPL-3.0-or-later](../LICENSE)
+The script checks file size, checksum and certificate against the [release record](release.json). It also checks the package identity, versions and native libraries for all four architectures. No local build is required.
+
+</details>
+
+## Development
+
+[![Build and tests](https://github.com/ghostoftheeleven/KitsuneMask/actions/workflows/kitsune.yml/badge.svg?branch=main)](https://github.com/ghostoftheeleven/KitsuneMask/actions/workflows/kitsune.yml)
+
+For a [local build](BUILD.md), clone `main` with its submodules. To reproduce a release, use its tag or [source archive](BUILD.md#архив-исходников). The detailed guides are in Russian.
+
+- [Test results](QA.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
+- [Contributing](../CONTRIBUTING.md) · [Report a bug](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose) · [Report a vulnerability privately](../SECURITY.md)
+
+---
+
+An independent continuation of [HuskyDG’s Kitsune Mask](https://github.com/DamnVinhHung/Magisk/tree/1eecd4b8223a6ccae4006ec2267a44c95b62ecae), built on [topjohnwu’s Magisk](https://github.com/topjohnwu/Magisk). Thanks to both communities for the code, themes and [fox icon](https://github.com/DamnVinhHung/Magisk/blob/1eecd4b8223a6ccae4006ec2267a44c95b62ecae/app/src/main/res/drawable/ic_magisk.xml).
+
+[GNU GPL v3 or later](../LICENSE) · [Third-party components](THIRD_PARTY.md)

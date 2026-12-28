@@ -1,91 +1,105 @@
-<img src="kitsune/images/kitsune.svg" alt="" width="96" align="right">
-
-# Kitsune Mask
-
-[![Сборка и тесты](https://github.com/ghostoftheeleven/KitsuneMask/actions/workflows/kitsune.yml/badge.svg?branch=main)](https://github.com/ghostoftheeleven/KitsuneMask/actions/workflows/kitsune.yml)
-[![Magisk 31.1](https://img.shields.io/badge/Magisk-31.1-00897b)](https://github.com/topjohnwu/Magisk/releases/tag/v31.1)
-[![GPL v3+](https://img.shields.io/badge/license-GPL--3.0%2B-364153)](LICENSE)
-[English](kitsune/README.en.md)
-
-**Kitsune Mask 31.1 · Alpha 4** — независимое продолжение [Kitsune Mask от HuskyDG](https://github.com/DamnVinhHung/Magisk/tree/1eecd4b8223a6ccae4006ec2267a44c95b62ecae) на базе чистого [Magisk v31.1](https://github.com/topjohnwu/Magisk/releases/tag/v31.1). Менеджер поддерживает темы Kitsune, временные права и подтверждение действий. Системная часть умеет загружать статические ресурсы некоторых старых модулей из каталога `root/`.
-
-**[Скачать Alpha 4 и SHA256SUMS](https://github.com/ghostoftheeleven/KitsuneMask/releases/tag/v31.1-kitsune.alpha.4)** · [Установка и откат](kitsune/AVD.md) · [Результаты тестов](kitsune/QA.md) · [История версий](CHANGELOG.md)
-
-> [!WARNING]
-> Для тестирования используйте отдельное виртуальное устройство Android SDK с чистой резервной копией. На телефонах установка и восстановление не проверены. Не прошивайте эту сборку. Переход с Kitsune 27001 и оригинального Magisk поверх существующей установки не поддерживается.
+<h1 align="center">
+  <img src="kitsune/images/banner.svg" width="100%" alt="Kitsune Mask">
+</h1>
 
 <p align="center">
-  <img src="kitsune/images/home-alpha4-ru.png" alt="Главный экран Alpha 4 на Android 17" width="29%">
-  <img src="kitsune/images/guide-ru.png" alt="Настройка эмулятора в светлой теме на Android 16" width="32%">
-  <img src="kitsune/images/timeout-ru.png" alt="Настройка времени на подтверждение доступа" width="29%">
+  <strong>Менеджер для Android на базе Magisk со встроенной службой Shizuku</strong>
 </p>
 
-## Обновление менеджера
+<p align="center">
+  <a href="https://github.com/ghostoftheeleven/KitsuneMask/releases"><strong>Скачать&nbsp;APK</strong></a>&emsp;<a href="kitsune/AVD.md">Установка&nbsp;и&nbsp;откат</a>
+  &emsp;<a href="CHANGELOG.md">Что&nbsp;нового</a>&emsp;<a href="kitsune/README.en.md">English</a>
+</p>
 
-**С Alpha 3 можно обновиться прямо в приложении.** На главном экране нажмите **Проверить обновления** → **Скачать APK**. Убедитесь, что выбрана Alpha 4. Когда менеджер проверит файл и подпись, нажмите **Установить обновление** и подтвердите обновление в Android. У обеих версий один пакет и один сертификат. Чтобы сохранить данные, не удаляйте приложение и не очищайте его хранилище.
+> [!WARNING]
+> **Используйте отдельный эмулятор Android с резервной копией.** Установка и восстановление на телефонах не проверены. Не прошивайте эту сборку.
 
-В Alpha 4 для проверки и установки служат кнопки **Проверить** и **Установить** в карточке **Обновления**. Менеджер ищет выпуски на GitHub, включая предварительные. Для автоматической проверки включите **Проверять при запуске**. [Как работает обновление и как перейти с более ранних версий](kitsune/UPDATES.md).
-
-Обновляется только менеджер. Для обновления системной части эмулятора отдельно подготовьте [ramdisk той же версии](kitsune/AVD.md#обновление-поверх-предыдущей-сборки). После обновления APK может потребоваться заново запустить службу Shizuku и выдать приложениям доступ.
+<p align="center">
+  <img src="kitsune/images/front-ru.png" width="32%" alt="Главный экран и запуск Shizuku по Wi-Fi">
+  <img src="kitsune/images/theme-ru.png" width="32%" alt="Выбор цветовой темы в тёмном режиме">
+  <img src="kitsune/images/zip-ru.png" width="32%" alt="Результат проверки ZIP-модуля без установки">
+</p>
 
 ## Возможности
 
-- **Временный доступ.** В Superuser доступны сроки 1, 5, 10, 20, 30 и 60 минут или до отзыва. Подтверждение автоматически закрывается через 10–60 секунд. Чтобы выдать права, менеджер проверяет, что UID принадлежит одному приложению.
-- **[Служба Shizuku](kitsune/PACKAGES.md).** Карточка на главном экране запускает службу в отдельном процессе: shell (UID 2000, по Wi-Fi отладке или команде с компьютера) или root (UID 0 через Magisk). Поддерживаются Shizuku API v13 — `ShizukuBinderWrapper`, `UserService` и `newProcess`. Любое приложение с Shizuku API можно одобрить в карточке на 5, 15 или 60 минут или до отзыва/остановки. Разрешения живут только в памяти службы. Служба переживает закрытие менеджера, но не перезагрузку устройства. Карточка доступна с Android 9 в основном профиле.
-- **Проверка решений.** Настраиваются блокировка экрана или сильная биометрия. Без правила запрос отклоняется. По желанию владелец получает уведомление для проверки доступа.
-- **Отзыв после обновлений.** Включите проверку изменившихся приложений при запуске и возврате в менеджер. Пока менеджер закрыт, прежнее правило ещё может действовать.
-- **Модули.** Проверьте структуру ZIP до установки. Для старой структуры `root/` добавлена поддержка некоторых статических шрифтов, медиа, тем и обоев. Обычная структура Magisk имеет приоритет.
-- **Интерфейс.** Доступны светлая и тёмная темы Kitsune, системные цвета и русская локализация. Менеджер предупреждает о несовпадении версии APK и ramdisk эмулятора.
+- **Superuser.** Выдавайте root-доступ на несколько минут или до отзыва. Для подтверждения можно включить биометрию или проверку кода блокировки экрана.
+- **[Shizuku](kitsune/PACKAGES.md).** Запускайте службу через ADB без root или через Magisk. Выберите, каким приложениям разрешить доступ и на какой срок.
+- **[Модули](kitsune/STATUS.md#совместимость-модулей).** Проверьте структуру ZIP до установки. Kitsune распознаёт ресурсы старых модулей в `root/`. Проверка структуры не гарантирует безопасность модуля.
 
-## Что изменилось в Alpha 4
+## С чего начать
 
-На главном экране больше нет повторного заголовка Kitsune Mask в карточке обновлений. Нажмите на заголовок работающей службы Shizuku, чтобы раскрыть список приложений и управление доступом.
+1. Создайте виртуальное устройство Android (AVD) и сохраните его чистую копию. Менеджер работает на Android 7 и новее.
+2. В разделе [Releases](https://github.com/ghostoftheeleven/KitsuneMask/releases) выберите выпуск, скачайте APK и `SHA256SUMS`. [Проверьте файл](#проверка-apk) перед установкой.
+3. Установите APK на эмулятор. Shizuku можно запустить через ADB на штатном образе. Для root и модулей подготовьте [копию ramdisk с Magisk](kitsune/AVD.md#установка-в-чистый-avd).
 
-На Android 11 и новее в карточке **Служба Shizuku** нажмите **Запустить по Wi-Fi** и разрешите уведомления. В параметрах разработчика включите беспроводную отладку и выберите сопряжение по коду. Оставьте окно открытым. Kitsune найдёт службу автоматически. Разверните уведомление, нажмите **Ввести код** и отправьте шесть цифр. [Инструкция и ручное подключение](kitsune/PACKAGES.md#запуск-по-wi-fi).
+<details>
+<summary><strong>Как запустить Shizuku по Wi-Fi</strong></summary>
 
-В Alpha 3 служба Shizuku заменила карточку «Доступ приложений», а диагностика ADB переместилась в «Настройки». Для запуска с компьютера вместо `package_access.py` используется [service_command.py](kitsune/service_command.py). [Результаты проверок](kitsune/QA.md).
+Для этого способа нужны Android 11 или новее и профиль владельца. Подключитесь к доверенной сети Wi-Fi и включите режим разработчика.
 
-[Подробное сравнение с оригиналом](kitsune/STATUS.md) описывает ограничения. В Alpha 2 отсутствовали MagiskHide, попроцессный SuList, раннее монтирование и System Mode. В той версии также были недоступны удаление системных приложений через Canta и произвольные флаги Install with Options. [Phone preview 02](kitsune/PHONE.md) — отдельное диагностическое приложение со своим пакетом. Обновить его до основного менеджера нельзя.
+1. В карточке **Служба Shizuku** нажмите **Запустить по Wi-Fi**. Разрешите уведомления и доступ к локальной сети, если Android его запросит.
+2. В открывшихся параметрах разработчика включите **Беспроводную отладку** и выберите сопряжение по коду.
+3. Оставьте окно с кодом открытым. Когда Kitsune найдёт службу, разверните уведомление, нажмите **Ввести код** и отправьте шесть цифр.
+
+После запуска нажмите на заголовок службы, чтобы управлять доступом приложений. Если автопоиск недоступен, откройте **Ещё** и следуйте [инструкции по ручному подключению](kitsune/PACKAGES.md#запуск-по-wi-fi).
+
+</details>
+
+<details>
+<summary><strong>Обновление с сохранением настроек</strong></summary>
+
+В карточке **Обновления** нажмите **Проверить** → **Скачать APK** → **Установить**. Подтвердите обновление в Android. Не удаляйте приложение и не очищайте его данные.
+
+Обновляется только менеджер. [Системная часть Magisk](kitsune/AVD.md#обновление-поверх-предыдущей-сборки) обновляется отдельно. Если Shizuku остановится, запустите службу снова и выдайте приложениям разрешения. Они хранятся в памяти службы.
+
+Переход поверх оригинального Kitsune Mask, официального Magisk или отладочной сборки не поддерживается. У [Phone preview](kitsune/PHONE.md) отдельный пакет для диагностики. [Подробнее об обновлениях](kitsune/UPDATES.md).
+
+</details>
 
 ## Проверка APK
 
-Скачайте `Kitsune-Mask-31.1-alpha.4.apk` и `SHA256SUMS` из одного выпуска. В каталоге загрузки выполните `sha256sum --ignore-missing -c SHA256SUMS` и убедитесь, что строка с именем APK завершается на `OK`. Публичный отпечаток сертификата APK по SHA-256 приведён ниже.
+В каталоге с APK и `SHA256SUMS` выполните команду и убедитесь, что напротив **имени APK** стоит `OK`.
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+<details>
+<summary><strong>Подпись и полная проверка пакета</strong></summary>
+
+Пакет менеджера — `dev.kitsunemask.manager`. Сверьте SHA-256 сертификата подписи с отпечатком проекта.
 
 ```text
 2f585dabbf4a2f5e7b61a6b6c60b03a9d2d4d65c97b223a5fdc177ea5906917f
 ```
 
-Для полной проверки используйте доверенную копию тега `v31.1-kitsune.alpha.4`, Python, JDK и Android SDK Build Tools 37.0.0. Запустите команды из корня репозитория. Собирать проект не требуется.
+Используйте доверенную копию исходников **из тега скачанного выпуска**. Добавьте Python, JDK и утилиты `aapt2` и `apksigner` из Android SDK Build Tools в `PATH`. Укажите путь к файлу в переменной `APK` и запустите проверку из корня репозитория.
 
 ```sh
-export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
-python3 -B kitsune/verify_apk.py --published "$HOME/Downloads/Kitsune-Mask-31.1-alpha.4.apk"
+python3 -B kitsune/verify_apk.py --published "$APK"
 ```
 
-Проверяются [размер и SHA-256](kitsune/release.json), подпись, пакет, версии и нативные компоненты для всех четырёх ABI. APK содержит `arm64-v8a`, `armeabi-v7a`, `x86` и `x86_64`. Объём проверок на AVD указан в [отчёте](kitsune/QA.md).
+Скрипт сверит размер, контрольную сумму и сертификат с [данными выпуска](kitsune/release.json), проверит пакет, версии и нативные библиотеки для четырёх архитектур. Собирать приложение не требуется.
 
-| Параметр | Значение |
-|---|---|
-| Пакет Android | `dev.kitsunemask.manager` |
-| Менеджер | `31.1-kitsune.alpha.4` · `3110004` |
-| Системная часть Magisk | `31.1-kitsune.alpha.4` · `31100` |
-| Минимальная версия | Android 7.0 · API 24 |
+</details>
 
 ## Разработка
 
-Для разработки клонируйте ветку `main` с подмодулями. Для воспроизведения сборки используйте тег `v31.1-kitsune.alpha.4` или [архив исходников с подмодулями](kitsune/BUILD.md#архив-исходников).
+[![Сборка и тесты](https://github.com/ghostoftheeleven/KitsuneMask/actions/workflows/kitsune.yml/badge.svg?branch=main)](https://github.com/ghostoftheeleven/KitsuneMask/actions/workflows/kitsune.yml)
 
-[Сборка и тесты](kitsune/BUILD.md) · [Обновление вслед за Magisk](kitsune/UPSTREAM.md) · [Проверка копии старой базы](kitsune/MIGRATION.md) · [Как внести изменения](CONTRIBUTING.md)
+Для [локальной сборки](kitsune/BUILD.md) клонируйте `main` с подмодулями. Для воспроизведения выпуска используйте его тег или [архив исходников](kitsune/BUILD.md#архив-исходников).
 
-Для воспроизводимой ошибки откройте [Issue](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose). Об уязвимости сообщите [приватно](SECURITY.md). Исключите из отчётов пользовательские данные и ключи.
+- [Результаты тестов](kitsune/QA.md) · [Совместимость](kitsune/STATUS.md) · [Обновление базы Magisk](kitsune/UPSTREAM.md)
+- [Участие в проекте](CONTRIBUTING.md) · [Сообщить об ошибке](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose) · [Сообщить об уязвимости приватно](SECURITY.md)
 
-## Происхождение
+---
 
-Благодарим topjohnwu и участников [Magisk](https://github.com/topjohnwu/Magisk) за MagiskSU, MagiskBoot, Magisk Modules и Zygisk, а также HuskyDG и участников оригинального Kitsune Mask за [значок лисы](https://github.com/DamnVinhHung/Magisk/blob/1eecd4b8223a6ccae4006ec2267a44c95b62ecae/app/src/main/res/drawable/ic_magisk.xml), темы и идеи управления доступом. Это независимый проект сообщества. Каталог [docs](docs/) содержит документацию исходного Magisk. Для Alpha 4 используйте инструкции в [kitsune](kitsune/).
+Независимое продолжение [Kitsune Mask от HuskyDG](https://github.com/DamnVinhHung/Magisk/tree/1eecd4b8223a6ccae4006ec2267a44c95b62ecae) на базе [Magisk от topjohnwu](https://github.com/topjohnwu/Magisk). Спасибо участникам обоих проектов за код, темы и [значок лисы](https://github.com/DamnVinhHung/Magisk/blob/1eecd4b8223a6ccae4006ec2267a44c95b62ecae/app/src/main/res/drawable/ic_magisk.xml).
 
-[GNU GPL версии 3 или новее](LICENSE). Программа распространяется без гарантий.
+[GNU GPL версии 3 или новее](LICENSE) · [Сторонние компоненты](kitsune/THIRD_PARTY.md)
 
-## License
+<details>
+<summary>Уведомление о лицензии Magisk</summary>
 
     Magisk, including all git submodules are free software:
     you can redistribute it and/or modify it under the terms of the
@@ -99,3 +113,5 @@ python3 -B kitsune/verify_apk.py --published "$HOME/Downloads/Kitsune-Mask-31.1-
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+</details>
