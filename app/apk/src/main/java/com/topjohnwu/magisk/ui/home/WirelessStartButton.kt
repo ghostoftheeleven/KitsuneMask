@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
@@ -47,6 +48,7 @@ internal fun Context.openDeveloperOptions(): Boolean {
         .putExtra(key, wifi)
         .putExtra(":settings:show_fragment_args", Bundle().apply { putString(key, wifi) })
     return runCatching { startActivity(options) }.isSuccess ||
+        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }.isSuccess ||
         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }.isSuccess
 }
 
@@ -101,8 +103,12 @@ internal fun WirelessStartPanel(enabled: Boolean, expanded: Boolean, onStart: ()
     val failure = conditions.issue(previous)
     val reconnect = remember(context, previous) { trySavedPairing(WirelessService.hasLocalKey(context), previous) }
     val offline = conditions.wifi == false
-    val needsPermissionSettings = failure == previous &&
-        (failure == WirelessFailure.NOTIFICATIONS || failure == WirelessFailure.LOCAL_NETWORK)
+    val needsPermissionSettings = when (failure) {
+        WirelessFailure.NOTIFICATIONS -> failure == previous || Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        WirelessFailure.LOCAL_NETWORK -> failure == previous
+        else -> false
+    }
 
     fun launch(useSaved: Boolean = reconnect) {
         if (!enabled || ShizukuWirelessPair.progress.value != null) return
@@ -122,8 +128,14 @@ internal fun WirelessStartPanel(enabled: Boolean, expanded: Boolean, onStart: ()
         }
     }
 
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        launch()
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        conditions = context.conditions()
+        if (granted && conditions.notifications && !conditions.local) {
+            // After granting notifications, let the user review the separate network request.
+            ShizukuWirelessPair.clearFailure(context)
+        } else {
+            launch()
+        }
     }
     val hint = when {
         failure != null -> failure.message
@@ -149,6 +161,9 @@ internal fun WirelessStartPanel(enabled: Boolean, expanded: Boolean, onStart: ()
         color = if (failure != null) MaterialTheme.colorScheme.error
             else MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if ((!reconnect || expanded) && !offline && failure != WirelessFailure.DEVELOPER_OFF) {
+        Text(stringResource(R.string.km8_shade_hint), style = MaterialTheme.typography.bodySmall)
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             enabled = enabled,
@@ -161,18 +176,24 @@ internal fun WirelessStartPanel(enabled: Boolean, expanded: Boolean, onStart: ()
                     openSettings()
                     return@dropUnlessResumed
                 }
-                if (needsPermissionSettings || (!conditions.notifications && Build.VERSION.SDK_INT < 33)) {
-                    val settings = if (failure == WirelessFailure.NOTIFICATIONS) {
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    } else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
-                    runCatching { context.startActivity(settings) }
+                if (needsPermissionSettings) {
+                    if (failure == WirelessFailure.NOTIFICATIONS) {
+                        if (!context.openPairSettings()) {
+                            Toast.makeText(context, R.string.km8_pair_settings_failed, Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        val settings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+                        runCatching { context.startActivity(settings) }
+                    }
                     return@dropUnlessResumed
                 }
-                val missing = buildList {
-                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                    if (Build.VERSION.SDK_INT >= 37) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                }.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-                if (missing.isEmpty()) launch() else permissions.launch(missing.toTypedArray())
+                when {
+                    Build.VERSION.SDK_INT >= 33 && failure == WirelessFailure.NOTIFICATIONS ->
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    Build.VERSION.SDK_INT >= 37 && failure == WirelessFailure.LOCAL_NETWORK ->
+                        permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    else -> launch()
+                }
             },
         ) { Text(stringResource(action)) }
         more()

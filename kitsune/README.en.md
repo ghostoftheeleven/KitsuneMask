@@ -44,7 +44,7 @@ Use the owner profile on Android 11 or later. Connect to a trusted Wi-Fi network
 
 1. Open **Shizuku → Service**. Follow the prompt below the status to connect to Wi-Fi, grant notification and local network permissions if required, or start the service.
 2. In Developer options, turn on **Wireless debugging** and select **Pair device with pairing code**.
-3. Keep the dialog open. When Kitsune finds the service, expand its notification, tap **Enter code** and submit the six digits.
+3. Keep the dialog open. Tap **Enter code** in the **Shizuku pairing code** notification and submit the six digits. If no banner appears, swipe down and expand the notification. Check the channel importance in **Shizuku → ⓘ**.
 
 Next time, tap **Start via Wi-Fi**. If wireless debugging is on and Android still trusts Kitsune, the service starts without opening Settings or asking for another code. After a disconnect, reconnect to Wi-Fi and follow the prompt below the service status. To pair again, tap **More → Enter a new code**. [Detailed instructions](PACKAGES.md#запуск-по-wi-fi).
 
@@ -66,7 +66,7 @@ Kitsune checks the archive without running scripts. Matching paths and IDs can r
 
 1. Open **Settings → Backup** and tap **Save a copy**. The JSON file contains your language, color mode and startup update preference. With Magisk running, it also lists installed modules and their versions.
 2. Tap **Open a backup**, select the preferences you want and tap **Apply selected changes**. When both module lists are available, you can compare versions and see which modules appear on only one side. You can still restore preferences without Magisk. Modules and permissions stay unchanged. The file excludes pairing keys, logs and history.
-3. To file a bug report, open **Settings → Diagnostics** and tap **Save report**. The report includes system information, component status and recent activity. It excludes app names, network addresses, commands and log contents.
+3. To file a bug report, open **Settings → Diagnostics** and tap **Save report**. The report lists the current Shizuku access count separately from the last recorded event. It excludes app names, network addresses, commands and log contents.
 
 </details>
 
@@ -116,7 +116,7 @@ The script checks file size, checksum and certificate against the [release recor
 
 For a [local build](BUILD.md), clone `main` with its submodules. To reproduce a release, use its tag or [source archive](BUILD.md#архив-исходников). The detailed guides are in Russian.
 
-- [Test results](QA.md) · [Alpha 7 plan](PLAN-ALPHA-7.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
+- [Test results](QA.md) · [Alpha 8 plan](PLAN-ALPHA-8.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
 - [Contributing](../CONTRIBUTING.md) · [Report a bug](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose) · [Report a vulnerability privately](../SECURITY.md)
 
 ---

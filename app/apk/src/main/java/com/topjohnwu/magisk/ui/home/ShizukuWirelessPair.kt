@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
@@ -40,8 +41,11 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val CHANNEL = "kitsune_wireless_pairing"
+private const val SEARCH_CHANNEL = "kitsune_wireless_progress"
 private const val NOTIFICATION = 0x0A71
 private const val RESULT = 0x0A72
+private const val CODE_REQUEST = 0x0A73
+private const val SEARCH_LIMIT_MS = 150_000L
 private const val INPUT = "km_pair_code"
 private const val START = "kitsune.wifi.START"
 private const val CANCEL = "kitsune.wifi.CANCEL"
@@ -70,10 +74,43 @@ internal val WirelessFailure.message: Int get() = when (this) {
     WirelessFailure.CONFIRMATION -> R.string.km_wifi_not_confirmed
 }
 
-internal fun Context.canShowPairNotifications(): Boolean {
+/** Channel importance is observable. Whether Android actually showed a banner is not. */
+internal enum class PairChannel(val enabled: Boolean, @StringRes val label: Int) {
+    DISABLED(false, R.string.km6_off),
+    NOT_CREATED(true, R.string.km8_channel_pending),
+    QUIET(true, R.string.km8_channel_quiet),
+    HIGH(true, R.string.km8_channel_high),
+    UNKNOWN(true, R.string.km7_unknown);
+
+    companion object {
+        fun classify(allowed: Boolean, importance: Int?) = when {
+            !allowed || importance == NotificationManager.IMPORTANCE_NONE -> DISABLED
+            importance == null -> NOT_CREATED
+            importance >= NotificationManager.IMPORTANCE_HIGH -> HIGH
+            importance >= NotificationManager.IMPORTANCE_MIN -> QUIET
+            else -> UNKNOWN
+        }
+    }
+}
+
+@RequiresApi(30)
+internal fun Context.pairChannel(): PairChannel {
     val manager = getSystemService(NotificationManager::class.java)
-    return manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 30 ||
-        manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+    return PairChannel.classify(manager.areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL)?.importance)
+}
+
+@RequiresApi(30)
+internal fun Context.openPairSettings(): Boolean {
+    val manager = getSystemService(NotificationManager::class.java)
+    if (manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL) != null) {
+        val channel = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
+        if (runCatching { startActivity(channel) }.isSuccess) return true
+    }
+    return runCatching {
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    }.isSuccess
 }
 
 @RequiresApi(30)
@@ -82,7 +119,7 @@ internal fun Context.pairNotificationsEnabled(): Boolean {
     manager.createNotificationChannel(
         NotificationChannel(CHANNEL, getString(R.string.km_pairing_channel), NotificationManager.IMPORTANCE_HIGH)
     )
-    return canShowPairNotifications()
+    return pairChannel().enabled
 }
 
 /** Runs only during a visible, user-initiated launch or pairing attempt. */
@@ -132,6 +169,7 @@ internal class ShizukuWirelessPair : BaseService() {
     private var discovery: WirelessDiscovery? = null
     private var session: WirelessSession? = null
     private var lastPrompt = -1
+    private var deadline = 0L
     private var finished = false
     private var stopObserving: (() -> Unit)? = null
 
@@ -150,22 +188,29 @@ internal class ShizukuWirelessPair : BaseService() {
             } catch (_: RuntimeException) {
                 finish(WirelessFailure.DISCOVERY)
             }
-        } else if (session == null) {
+        } else if (session == null || finished) {
             stopSelf()
         } else if (intent != null && intent.getLongExtra(SESSION, -1) == sessionId) {
             when (intent.action) {
                 CANCEL -> finish()
-                REPLY -> reply(intent)
+                REPLY -> if (SystemClock.elapsedRealtime() >= deadline) finishTimedOut() else reply(intent)
             }
         }
         return START_NOT_STICKY
     }
 
     private fun startSearch(reconnect: Boolean) {
+        manager.cancel(CODE_REQUEST)
         if (!pairNotificationsEnabled()) return finish(WirelessFailure.NOTIFICATIONS)
         manager.cancel(RESULT)
+        deadline = SystemClock.elapsedRealtime() + SEARCH_LIMIT_MS
         val saved = reconnect && WirelessService.hasLocalKey(this)
         val message = if (saved) R.string.km_wifi_reconnecting else R.string.km_wifi_search
+        // Android 16 can group even two alerting notifications and hide the reply action.
+        // Keep the existing channel (including user preferences) for the actual request.
+        manager.createNotificationChannel(
+            NotificationChannel(SEARCH_CHANNEL, strings.getString(R.string.km8_search_channel), NotificationManager.IMPORTANCE_LOW)
+        )
         startForeground(NOTIFICATION, notification(message))
         status.value = message
         session = WirelessSession(saved)
@@ -176,7 +221,7 @@ internal class ShizukuWirelessPair : BaseService() {
         ServiceClient.start(this)
         scope.launch {
             // Leave headroom under the platform's three-minute shortService limit.
-            delay(150_000L)
+            delay(SEARCH_LIMIT_MS)
             finishTimedOut()
         }
         scope.launch {
@@ -283,17 +328,18 @@ internal class ShizukuWirelessPair : BaseService() {
 
     private fun notification(message: Int, prompt: Int = -1, done: Boolean = false): Notification {
         val text = strings.getString(message)
-        val builder = NotificationCompat.Builder(this, CHANNEL)
+        val progressOnly = prompt < 0 && !done
+        val builder = NotificationCompat.Builder(this, if (progressOnly) SEARCH_CHANNEL else CHANNEL)
             .setSmallIcon(R.drawable.ic_magisk_outline)
-            .setContentTitle(strings.getString(R.string.km_service_title))
+            .setContentTitle(strings.getString(if (prompt >= 0) R.string.km8_code_title else R.string.km_service_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setCategory(Notification.CATEGORY_SERVICE)
+            .setCategory(if (prompt >= 0) Notification.CATEGORY_EVENT else Notification.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(!done)
             .setAutoCancel(done)
-            .setSilent(prompt < 0 && !done)
+            .setSilent(progressOnly)
         // Switching activities dismisses Android's pairing dialog. Keep the
         // notification body inert until the flow is over.
         if (done) {
@@ -304,6 +350,9 @@ internal class ShizukuWirelessPair : BaseService() {
             ))
         }
         if (prompt >= 0) {
+            // Bound the standalone request even if Android kills the service without onDestroy.
+            builder.setTimeoutAfter((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+                .setOnlyAlertOnce(true)
             val input = RemoteInput.Builder(INPUT).setLabel(strings.getString(R.string.km_wifi_code)).build()
             builder.addAction(
                 NotificationCompat.Action.Builder(0, strings.getString(R.string.km_wifi_reply), action(REPLY, prompt))
@@ -313,17 +362,41 @@ internal class ShizukuWirelessPair : BaseService() {
                     .build()
             )
         }
-        if (!done) builder.addAction(0, strings.getString(android.R.string.cancel), action(CANCEL))
-        else builder.setTimeoutAfter(30_000L)
+        if (done) builder.setTimeoutAfter(30_000L)
+        else if (prompt < 0) builder.addAction(0, strings.getString(android.R.string.cancel), action(CANCEL))
         return builder.build()
     }
 
     private fun show(message: Int, prompt: Int = -1, force: Boolean = false) {
         if (finished || (!force && status.value == message && lastPrompt == prompt)) return
+        val previous = lastPrompt
         status.value = message
         lastPrompt = prompt
         try {
-            manager.notify(NOTIFICATION, notification(message, prompt))
+            if (previous >= 0 && previous != prompt) {
+                if (message == R.string.km_wifi_pairing) {
+                    // Android can keep direct replies alive after cancel(). Acknowledge on the
+                    // same ID, without an action or a copy of the submitted text.
+                    val received = NotificationCompat.Builder(this, CHANNEL)
+                        .setSmallIcon(R.drawable.ic_magisk_outline)
+                        .setContentTitle(strings.getString(message))
+                        .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                        .setSilent(true)
+                        .setOnlyAlertOnce(true)
+                        .setTimeoutAfter(1_000L)
+                        .build()
+                    manager.notify(CODE_REQUEST, received)
+                } else manager.cancel(CODE_REQUEST)
+            }
+            if (prompt >= 0) {
+                if (!pairChannel().enabled) return finish(WirelessFailure.NOTIFICATIONS)
+                // Keep the foreground status silent. A new notification can alert even when
+                // System UI suppresses alerts for updates to an ongoing notification.
+                if (previous < 0) manager.notify(NOTIFICATION, notification(R.string.km8_wait_code))
+                manager.notify(CODE_REQUEST, notification(message, prompt))
+            } else {
+                manager.notify(NOTIFICATION, notification(message))
+            }
         } catch (_: SecurityException) {
             finish(WirelessFailure.NOTIFICATIONS)
         }
@@ -332,6 +405,7 @@ internal class ShizukuWirelessPair : BaseService() {
     private fun finish(issue: WirelessFailure? = null, started: Boolean = false) {
         if (finished) return
         finished = true
+        manager.cancel(CODE_REQUEST)
         session = null
         stopObserving?.invoke()
         stopObserving = null
@@ -340,6 +414,10 @@ internal class ShizukuWirelessPair : BaseService() {
             LastDiscovery.state = DiscoveryState.OFFLINE
         } else if (issue == WirelessFailure.DISCOVERY) {
             LastDiscovery.state = DiscoveryState.FAILED
+        } else if (issue == WirelessFailure.SEARCH_TIMEOUT || issue == WirelessFailure.SAVED_TIMEOUT ||
+            issue == WirelessFailure.CONNECT_TIMEOUT) {
+            // Finding one endpoint doesn't guarantee the required one was announced.
+            LastDiscovery.state = DiscoveryState.TIMEOUT
         } else if (LastDiscovery.state == DiscoveryState.SEARCHING) {
             LastDiscovery.state = if (issue == null) DiscoveryState.IDLE else DiscoveryState.TIMEOUT
         }

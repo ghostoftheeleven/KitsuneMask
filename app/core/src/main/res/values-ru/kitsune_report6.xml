@@ -18,14 +18,12 @@
     <string name="km6_discovery">Поиск службы</string>
     <string name="km6_failure">Последняя ошибка подключения</string>
     <string name="km6_recent">Последние операции</string>
-    <string name="km6_last_install">Установка менеджера</string>
     <string name="km6_last_check">Проверка обновлений</string>
     <string name="km6_last_check_time">Время проверки</string>
     <string name="km6_background">Уведомления об обновлениях</string>
     <string name="km6_module_action">Операция с модулем</string>
     <string name="km6_module_result">Результат</string>
     <string name="km6_module_time">Время операции</string>
-    <string name="km6_permission">Событие Shizuku</string>
     <string name="km6_permission_time">Время события</string>
     <string name="km6_none">Нет</string>
     <string name="km6_legacy">Предыдущая версия</string>

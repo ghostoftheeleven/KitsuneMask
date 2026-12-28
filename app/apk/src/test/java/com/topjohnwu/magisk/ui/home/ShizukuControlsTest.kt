@@ -1,5 +1,7 @@
 package com.topjohnwu.magisk.ui.home
 
+import android.app.NotificationManager
+import com.topjohnwu.magisk.core.R
 import dev.kitsunemask.bridge.service.AccessAction
 import dev.kitsunemask.bridge.service.GrantBook
 import dev.kitsunemask.bridge.service.GrantView
@@ -12,6 +14,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShizukuControlsTest {
+    @Test
+    fun channelImportanceAndAppPermissionRemainIndependent() {
+        assertEquals(PairChannel.DISABLED, PairChannel.classify(false, NotificationManager.IMPORTANCE_HIGH))
+        assertEquals(PairChannel.DISABLED, PairChannel.classify(false, null))
+        assertFalse(PairChannel.classify(true, NotificationManager.IMPORTANCE_NONE).enabled)
+        assertEquals(PairChannel.NOT_CREATED, PairChannel.classify(true, null))
+        assertEquals(PairChannel.UNKNOWN, PairChannel.classify(true, NotificationManager.IMPORTANCE_UNSPECIFIED))
+        for (level in NotificationManager.IMPORTANCE_MIN..NotificationManager.IMPORTANCE_DEFAULT) {
+            val channel = PairChannel.classify(true, level)
+            assertTrue(channel.enabled)
+            assertEquals(R.string.km8_channel_quiet, pairChannelLabel(channel.name))
+        }
+        assertEquals(PairChannel.HIGH, PairChannel.classify(true, NotificationManager.IMPORTANCE_HIGH))
+        assertEquals(R.string.km7_unknown, pairChannelLabel(null))
+    }
+
+    @Test
+    fun reportExcludesExpiredDeniedAndStoppedGrants() {
+        val grant = GrantView(10001, "test.app", "App", false, 500L, 0)
+        val state = ServiceUiState(running = true, mode = ServiceMode.ADB, grants = listOf(
+            grant, grant.copy(uid = 10002, deadline = null), grant.copy(uid = 10003, denied = true, deadline = null)
+        ))
+        assertEquals(2, state.activeGrantCount(499L))
+        assertEquals(1, state.activeGrantCount(500L))
+        assertEquals(0, state.copy(running = false).activeGrantCount(499L))
+    }
+
     @Test fun accessCardOnlyShowsEventsForThisInstallation() {
         val app = ClientAppInfo("org.test", "Example", 10001, 200L)
         val event = PermissionEvent(201L, app.pkg, ServiceMode.ADB, AccessAction.GRANTED)

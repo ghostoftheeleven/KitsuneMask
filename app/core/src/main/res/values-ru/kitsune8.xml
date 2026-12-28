@@ -1,0 +1,18 @@
+<resources>
+    <string name="km8_search_channel">Ход подключения Shizuku</string>
+    <string name="km8_code_title">Код сопряжения Shizuku</string>
+    <string name="km8_wait_code">Ожидаем код сопряжения.</string>
+    <string name="km8_shade_hint">Оставьте окно с кодом открытым. Если баннер не появился, опустите шторку, разверните уведомление и нажмите «Ввести код».</string>
+    <string name="km8_channel_pending">Канал ещё не создан</string>
+    <string name="km8_channel_quiet">Обычная важность или ниже</string>
+    <string name="km8_channel_high">Высокая важность</string>
+    <string name="km8_pair_settings">Настроить запрос кода</string>
+    <string name="km8_previous_attempt">Последняя попытка: %1$s</string>
+    <string name="km8_pair_settings_failed">В настройках Android откройте «Приложения → Kitsune Mask → Уведомления → Сопряжение по Wi-Fi».</string>
+    <string name="km8_shizuku_now">Состояние Shizuku</string>
+    <string name="km8_access_history">История доступа Shizuku</string>
+    <string name="km8_last_event">Последняя запись</string>
+    <string name="km8_event_period">Период</string>
+    <string name="km8_before_install">До установки текущей версии менеджера</string>
+    <string name="km8_installed_at">Установка текущей версии</string>
+</resources>

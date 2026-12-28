@@ -42,5 +42,14 @@ class UpdateNetworkTest(unittest.TestCase):
         self.assertEqual(seen, {
             "api.github.com": isrg, "raw.githubusercontent.com": isrg,
             "release-assets.githubusercontent.com": isrg, "objects.githubusercontent.com": isrg,
-            "github.com": {"system", "@raw/update_sectigo_public_server_authentication_root_e46"},
+            "github.com": isrg | {"@raw/update_sectigo_public_server_authentication_root_e46"},
         })
+
+    def test_release_download_host_supports_both_chains_on_android_seven(self):
+        config = ElementTree.parse(RES / "xml/update_network.xml").getroot()
+        groups = [g for g in config if "github.com" in [d.text for d in g.findall("domain")]]
+        self.assertEqual(len(groups), 1)
+        roots = groups[0].findall("trust-anchors/certificates")
+        self.assertCountEqual([c.attrib for c in roots],
+                              [{"src": "system"}] + [{"src": "@raw/" + name} for name in ROOTS])
+        self.assertEqual([d.text for d in groups[0].findall("domain")], ["github.com"])

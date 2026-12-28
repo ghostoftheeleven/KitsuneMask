@@ -34,13 +34,16 @@ import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.model.module.LocalModule
+import com.topjohnwu.magisk.ui.home.ManagerUpdateMonitor
 import com.topjohnwu.magisk.ui.home.WirelessFailure
 import com.topjohnwu.magisk.ui.home.message
+import com.topjohnwu.magisk.ui.home.pairChannelLabel
 import com.topjohnwu.magisk.ui.home.shizukuAvailable
 import com.topjohnwu.magisk.ui.home.shizukuDiagnostics
 import com.topjohnwu.magisk.ui.home.updateDiagnostics
 import com.topjohnwu.magisk.ui.module.ModuleHistory
 import com.topjohnwu.magisk.ui.module.labelResource
+import dev.kitsunemask.bridge.service.HistoryState
 import dev.kitsunemask.bridge.service.ServiceClient
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -59,6 +62,14 @@ internal object DiagnosticsPolicy {
     fun version(raw: String): String? = version.find(raw)?.value
     fun abi(raw: List<String>) = raw.filter { it in abis }.distinct().joinToString(", ").ifEmpty { "—" }
     fun timestamp(raw: String?) = raw?.takeIf { time.matches(it) }
+
+    data class AccessRecord(val action: String, val time: Long? = null, val beforeInstall: Boolean = false)
+
+    fun lastAccessEvent(history: HistoryState, installedAt: Long?): AccessRecord {
+        if (history.failed) return AccessRecord("unknown")
+        val last = history.events.firstOrNull() ?: return AccessRecord("none")
+        return AccessRecord(last.action.wire, last.time, installedAt != null && last.time < installedAt)
+    }
 }
 
 private data class Section(val title: String, val values: List<Pair<String, String>>)
@@ -125,7 +136,8 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
     val service = if (shizukuAvailable) shizukuDiagnostics(this@snapshot) else emptyMap()
     val updates = updateDiagnostics(this@snapshot)
     val modules = ModuleHistory.summary(this@snapshot)
-    val access = ServiceClient.historyState.value.events.firstOrNull()
+    val installedAt = ManagerUpdateMonitor.history(this@snapshot).firstOrNull()?.installedAt
+    val access = DiagnosticsPolicy.lastAccessEvent(ServiceClient.historyState.value, installedAt)
     val installed = (LocalModule.inventory() as? LocalModule.Inventory.Read)?.modules
     section(R.string.km6_device) {
         row(R.string.km6_system, "${DiagnosticsPolicy.version(Build.VERSION.RELEASE) ?: "—"} (API ${Build.VERSION.SDK_INT})")
@@ -144,12 +156,14 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
         row(R.string.km6_active_modules, installed?.count { it.enable && !it.remove }?.toString())
         if (Info.env.isActive) row(R.string.zygisk, status(if (Info.isZygiskEnabled) "on" else "off"))
     }
-    if (service.isNotEmpty()) section(R.string.km_shizuku_tab) {
+    if (service.isNotEmpty()) section(R.string.km8_shizuku_now) {
         row(R.string.km_shizuku_service, status(service["service"]))
         val version = service["version"]
         row(R.string.km6_service_version, version?.toIntOrNull()?.toString() ?: status(version))
         row(R.string.km6_grants, service["accessCount"]?.toIntOrNull()?.toString())
-        row(R.string.km6_notifications, status(service["pairNotifications"]))
+        if (Build.VERSION.SDK_INT >= 30) {
+            row(R.string.km6_notifications, getString(pairChannelLabel(service["pairNotifications"])))
+        }
         row(R.string.km6_shz_notifications, status(service["promptNotifications"]))
         row(R.string.km6_local_network, status(service["localNetwork"]))
         row(R.string.km6_debugging, status(service["wirelessDebugging"]))
@@ -158,8 +172,13 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
         val failure = WirelessFailure.restore(service["lastFailure"])
         if (failure != null) row(R.string.km6_failure, getString(failure.message))
     }
+    if (service.isNotEmpty()) section(R.string.km8_access_history) {
+        row(R.string.km8_last_event, status(access.action))
+        access.time?.let { row(R.string.km6_permission_time, date.format(Date(it))) }
+        if (access.beforeInstall) row(R.string.km8_event_period, getString(R.string.km8_before_install))
+    }
     section(R.string.km6_recent) {
-        row(R.string.km6_last_install, DiagnosticsPolicy.timestamp(updates["manager.installedAt"]))
+        row(R.string.km8_installed_at, installedAt?.let { date.format(Date(it)) })
         row(R.string.km6_last_check, status(updates["manager.lastCheck"]))
         row(R.string.km6_last_check_time, DiagnosticsPolicy.timestamp(updates["manager.lastCheckAt"]))
         row(R.string.km6_background, status(updates["manager.backgroundChecks"]))
@@ -169,10 +188,6 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
             row(R.string.km6_module_result, result ?: status(if (success) "success" else "failed"))
         }
         modules.timeMs?.let { row(R.string.km6_module_time, date.format(Date(it))) }
-        if (service.isNotEmpty()) {
-            row(R.string.km6_permission, status(access?.action?.wire ?: "none"))
-            access?.let { row(R.string.km6_permission_time, date.format(Date(it.time))) }
-        }
     }
     result
 }

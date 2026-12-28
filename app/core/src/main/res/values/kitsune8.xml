@@ -1,0 +1,18 @@
+<resources>
+    <string name="km8_search_channel">Shizuku connection progress</string>
+    <string name="km8_code_title">Shizuku pairing code</string>
+    <string name="km8_wait_code">Waiting for a pairing code.</string>
+    <string name="km8_shade_hint">Keep the code on screen. If no banner appears, swipe down, expand the notification and tap Enter code.</string>
+    <string name="km8_channel_pending">Channel not created yet</string>
+    <string name="km8_channel_quiet">Default or lower importance</string>
+    <string name="km8_channel_high">High importance</string>
+    <string name="km8_pair_settings">Pairing notification settings</string>
+    <string name="km8_previous_attempt">Last attempt: %1$s</string>
+    <string name="km8_pair_settings_failed">In Android settings, open Apps → Kitsune Mask → Notifications → Wireless pairing.</string>
+    <string name="km8_shizuku_now">Shizuku status</string>
+    <string name="km8_access_history">Shizuku access history</string>
+    <string name="km8_last_event">Last recorded event</string>
+    <string name="km8_event_period">When</string>
+    <string name="km8_before_install">Before the current manager version was installed</string>
+    <string name="km8_installed_at">Current version installed</string>
+</resources>

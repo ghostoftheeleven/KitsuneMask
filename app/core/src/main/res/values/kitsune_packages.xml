@@ -37,10 +37,10 @@
     <string name="km_wifi_start">Start via Wi-Fi</string>
     <string name="km_wifi_more">More</string>
     <string name="km_wifi_manual">Manual connection</string>
-    <string name="km_wifi_hint">Enable wireless debugging, then enter the pairing code in the notification.</string>
+    <string name="km_wifi_hint">In Developer options, open Wireless debugging and select Pair device with pairing code.</string>
     <string name="km_pairing_channel">Wireless pairing</string>
     <string name="km_wifi_search">Turn on Wireless debugging and select Pair device with pairing code.</string>
-    <string name="km_wifi_enter">Enter the six digits shown in Settings without closing the pairing dialog.</string>
+    <string name="km_wifi_enter">Enter the 6 digits from Settings.</string>
     <string name="km_wifi_reply">Enter code</string>
     <string name="km_wifi_code">Pairing code</string>
     <string name="km_wifi_invalid">Enter all six digits, including any leading zero.</string>
@@ -50,7 +50,7 @@
     <string name="km_wifi_retry">Pairing failed. Reopen the pairing dialog for a new code.</string>
     <string name="km_wifi_timeout">Search timed out. Check Wi-Fi and try again or enter the ports manually.</string>
     <string name="km_wifi_search_failed">Automatic discovery is unavailable. Tap More to enter the ports manually.</string>
-    <string name="km_wifi_notifications">Allow wireless pairing notifications to enter the code without leaving Settings.</string>
+    <string name="km_wifi_notifications">Allow pairing notifications or tap More for manual connection.</string>
     <string name="km_wifi_permission">Allow Nearby devices to find wireless debugging on this device.</string>
     <string name="km_wifi_return">Open Developer options and turn on wireless debugging. If it is already on, toggle it off and on again.</string>
 </resources>

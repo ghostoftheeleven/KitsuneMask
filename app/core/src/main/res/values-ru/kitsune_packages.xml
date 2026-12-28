@@ -37,10 +37,10 @@
     <string name="km_wifi_start">Запустить по Wi-Fi</string>
     <string name="km_wifi_more">Ещё</string>
     <string name="km_wifi_manual">Подключение вручную</string>
-    <string name="km_wifi_hint">Включите отладку по Wi-Fi и введите код сопряжения в уведомлении.</string>
+    <string name="km_wifi_hint">В параметрах разработчика откройте «Беспроводная отладка» и выберите сопряжение по коду.</string>
     <string name="km_pairing_channel">Сопряжение по Wi-Fi</string>
     <string name="km_wifi_search">Включите «Беспроводную отладку» и выберите сопряжение по коду.</string>
-    <string name="km_wifi_enter">Не закрывая окно сопряжения, введите шесть цифр из настроек.</string>
+    <string name="km_wifi_enter">Введите 6 цифр из настроек.</string>
     <string name="km_wifi_reply">Ввести код</string>
     <string name="km_wifi_code">Код сопряжения</string>
     <string name="km_wifi_invalid">Введите все шесть цифр, включая нули в начале.</string>
@@ -50,7 +50,7 @@
     <string name="km_wifi_retry">Не удалось выполнить сопряжение. Откройте окно с кодом ещё раз.</string>
     <string name="km_wifi_timeout">Время поиска истекло. Проверьте Wi-Fi и повторите попытку или введите порты вручную.</string>
     <string name="km_wifi_search_failed">Автопоиск недоступен. Нажмите «Ещё» и укажите порты вручную.</string>
-    <string name="km_wifi_notifications">Разрешите уведомления о сопряжении, чтобы ввести код прямо в настройках.</string>
+    <string name="km_wifi_notifications">Разрешите уведомления о сопряжении или нажмите «Ещё» для подключения вручную.</string>
     <string name="km_wifi_permission">Для поиска беспроводной отладки разрешите доступ к устройствам поблизости.</string>
     <string name="km_wifi_return">В параметрах разработчика включите беспроводную отладку. Если она уже включена, выключите её и включите снова.</string>
 </resources>

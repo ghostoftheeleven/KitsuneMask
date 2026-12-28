@@ -18,14 +18,12 @@
     <string name="km6_discovery">Service discovery</string>
     <string name="km6_failure">Last connection error</string>
     <string name="km6_recent">Recent activity</string>
-    <string name="km6_last_install">Manager installed</string>
     <string name="km6_last_check">Update check</string>
     <string name="km6_last_check_time">Checked at</string>
     <string name="km6_background">Update notifications</string>
     <string name="km6_module_action">Last module action</string>
     <string name="km6_module_result">Result</string>
     <string name="km6_module_time">Module action time</string>
-    <string name="km6_permission">Last Shizuku event</string>
     <string name="km6_permission_time">Permission event time</string>
     <string name="km6_none">None</string>
     <string name="km6_legacy">Older service</string>

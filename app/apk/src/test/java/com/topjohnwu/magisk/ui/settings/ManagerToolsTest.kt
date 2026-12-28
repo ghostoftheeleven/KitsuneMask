@@ -4,6 +4,12 @@ import com.topjohnwu.magisk.core.backup.ModuleRecord
 import com.topjohnwu.magisk.core.backup.InventoryDiff
 import com.topjohnwu.magisk.core.backup.PortableSettings
 import com.topjohnwu.magisk.core.backup.SettingsArchive
+import com.topjohnwu.magisk.ui.home.activeGrantCount
+import dev.kitsunemask.bridge.service.AccessAction
+import dev.kitsunemask.bridge.service.HistoryState
+import dev.kitsunemask.bridge.service.PermissionEvent
+import dev.kitsunemask.bridge.service.ServiceMode
+import dev.kitsunemask.bridge.service.ServiceUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -82,6 +88,27 @@ class ManagerToolsTest {
         assertThrows(Exception::class.java) { SettingsArchive.encode(settings.copy(modules = listOf(item, item))) }
         assertThrows(Exception::class.java) { SettingsArchive.decode(ByteArray(524289).inputStream()) }
         assertThrows(Exception::class.java) { SettingsArchive.decode(byteArrayOf(-1).inputStream()) }
+    }
+
+    @Test
+    fun previousAccessDecisionDoesNotGrantAccessAfterUpdate() {
+        val event = PermissionEvent(5000L, "private.app", ServiceMode.ADB, AccessAction.GRANTED)
+        val history = HistoryState(listOf(event))
+        val record = DiagnosticsPolicy.lastAccessEvent(history, 5001L)
+        assertEquals(DiagnosticsPolicy.AccessRecord("allow", 5000L, true), record)
+        assertFalse(record.toString().contains(event.pkg))
+        assertEquals(0, ServiceUiState(running = true, mode = ServiceMode.ADB).activeGrantCount(1L))
+        for (installedAt in listOf(4999L, 5000L, null)) {
+            assertFalse(DiagnosticsPolicy.lastAccessEvent(history, installedAt).beforeInstall)
+        }
+    }
+
+    @Test
+    fun missingHistoryAndReadFailureAreDifferent() {
+        val unknown = DiagnosticsPolicy.lastAccessEvent(HistoryState(failed = true), 1L)
+        val empty = DiagnosticsPolicy.lastAccessEvent(HistoryState(), 1L)
+        assertEquals(DiagnosticsPolicy.AccessRecord("unknown"), unknown)
+        assertEquals(DiagnosticsPolicy.AccessRecord("none"), empty)
     }
 
     @Test

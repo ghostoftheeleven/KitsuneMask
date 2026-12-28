@@ -85,11 +85,9 @@ internal fun updateDiagnostics(context: Context): Map<String, String> {
         timeZone = TimeZone.getTimeZone("UTC")
     }
     fun stamp(value: Long) = if (value > 0) format.format(Date(value)) else "unknown"
-    val last = ManagerUpdateMonitor.history(context).firstOrNull()
     return mapOf(
         "manager.lastCheck" to (prefs.getString(LAST_STATUS, null) ?: "unknown"),
         "manager.lastCheckAt" to stamp(prefs.getLong(CHECKED_AT, 0L)),
-        "manager.installedAt" to stamp(last?.installedAt ?: 0L),
         "manager.backgroundChecks" to if (prefs.getBoolean(ENABLED, false)) "on" else "off",
     )
 }

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon as PlatformIcon
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.RequiresApi
@@ -31,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -40,6 +43,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import com.topjohnwu.magisk.core.R
 import dev.kitsunemask.bridge.WirelessService
 import dev.kitsunemask.bridge.service.ServiceClient
+import dev.kitsunemask.bridge.service.ServiceUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -101,12 +105,20 @@ private fun Context.debuggingState(): String {
     }
 }
 
+internal fun ServiceUiState.activeGrantCount(now: Long) =
+    if (!running) 0 else grants.count { !it.denied && (it.deadline == null || it.deadline > now) }
+
+internal fun pairChannelLabel(value: String?): Int = when (value) {
+    "not_required" -> R.string.km6_unsupported
+    else -> PairChannel.entries.firstOrNull { it.name == value }?.label ?: R.string.km7_unknown
+}
+
 /** Read-only snapshot. Never starts a network check or requests a permission. */
 internal fun shizukuDiagnostics(context: Context, connected: Boolean? = null): Map<String, String> {
     val state = ServiceClient.state.value
     val wifi = Build.VERSION.SDK_INT >= 30
     val prompts = ServiceClient.promptNotificationsEnabled(context)
-    val pairing = !wifi || context.canShowPairNotifications()
+    val pairing = if (Build.VERSION.SDK_INT >= 30) context.pairChannel() else null
     return linkedMapOf(
         "service" to (state.mode?.wire ?: "stopped"),
         "version" to when {
@@ -114,10 +126,9 @@ internal fun shizukuDiagnostics(context: Context, connected: Boolean? = null): M
             state.serverVersion <= 0 -> "legacy"
             else -> state.serverVersion.toString()
         },
-        "accessCount" to state.grants.count { !it.denied }.toString(),
-        "notifications" to if (prompts && pairing) "on" else "off",
+        "accessCount" to state.activeGrantCount(SystemClock.elapsedRealtime()).toString(),
         "promptNotifications" to if (prompts) "on" else "off",
-        "pairNotifications" to if (pairing) "on" else "off",
+        "pairNotifications" to (pairing?.name ?: "not_required"),
         "localNetwork" to when {
             Build.VERSION.SDK_INT < 37 -> "not_required"
             context.localNetworkAllowed() -> "granted"
@@ -182,10 +193,19 @@ private fun Context.addTile() {
 
 @Composable
 private fun DiagnosticRow(label: Int, status: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(status, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    val fontScale = LocalDensity.current.fontScale
+    // Reserve the dialog margins and text padding before splitting the remaining width.
+    if (LocalWindowInfo.current.containerDpSize.width < 112.dp + 224.dp * fontScale) {
+        Column {
+            Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
+            Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(status, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
@@ -226,7 +246,6 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
         title = { Text(stringResource(R.string.km6_shz_diagnostics)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val notifications = facts["notifications"] == "on"
                 val network = facts["localNetwork"] != "denied"
                 DiagnosticRow(R.string.km6_shz_notifications, stringResource(
                     if (facts["promptNotifications"] == "on") R.string.km6_shz_on else R.string.km6_shz_off
@@ -237,9 +256,7 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
                         "off" -> R.string.km6_shz_off
                         else -> R.string.km7_unknown
                     }))
-                    DiagnosticRow(R.string.km6_shz_pair_channel, stringResource(
-                        if (facts["pairNotifications"] == "on") R.string.km6_shz_on else R.string.km6_shz_off
-                    ))
+                    DiagnosticRow(R.string.km6_shz_pair_channel, stringResource(pairChannelLabel(facts["pairNotifications"])))
                     DiagnosticRow(R.string.km6_shz_local_network, stringResource(when (facts["localNetwork"]) {
                         "not_required" -> R.string.km6_shz_not_required
                         "granted" -> R.string.km6_shz_granted
@@ -260,19 +277,27 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
                     Text(stringResource(R.string.km6_shz_probe_hint), style = MaterialTheme.typography.bodySmall)
                     if (progress != null) Text(stringResource(progress), style = MaterialTheme.typography.bodyMedium)
                     val failure = WirelessFailure.restore(facts["lastFailure"])
-                    if (failure != null && failure != WirelessFailure.WIFI_OFFLINE && outcome != DiscoveryState.OFFLINE) {
-                        Text(stringResource(failure.message), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error)
+                    if (!probing && !launching && failure != null && failure != WirelessFailure.WIFI_OFFLINE &&
+                        outcome != DiscoveryState.OFFLINE) {
+                        Text(stringResource(R.string.km8_previous_attempt, stringResource(failure.message)),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(
                         enabled = !probing && !launching && network && outcome != DiscoveryState.OFFLINE,
                         onClick = { probing = true },
                     ) { Text(stringResource(R.string.km6_shz_probe)) }
+                    if (!launching && facts["pairNotifications"] != PairChannel.NOT_CREATED.name) {
+                        TextButton(onClick = dropUnlessResumed {
+                            if (!context.openPairSettings()) {
+                                Toast.makeText(context, R.string.km8_pair_settings_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }) { Text(stringResource(R.string.km8_pair_settings)) }
+                    }
                     if (facts["wifi"] == "off") {
                         TextButton(onClick = dropUnlessResumed {
                             runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
                         }) { Text(stringResource(R.string.km7_wifi_connect)) }
-                    } else if (!notifications || !network) {
+                    } else if (facts["promptNotifications"] == "off" || !network) {
                         TextButton(onClick = dropUnlessResumed {
                             val intent = if (!network) {
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())

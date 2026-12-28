@@ -68,5 +68,5 @@ internal data class WirelessConditions(
 @RequiresApi(30)
 internal fun Context.conditions(wifi: Boolean? = wifiConnected()) = WirelessConditions(
     wifi, setting(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED), setting("adb_wifi_enabled"),
-    canShowPairNotifications(), localNetworkAllowed(),
+    pairChannel().enabled, localNetworkAllowed(),
 )

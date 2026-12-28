@@ -16,6 +16,9 @@
         <domain includeSubdomains="false">github.com</domain>
         <trust-anchors>
             <certificates src="system" />
+            <!-- The first release download request can use Let's Encrypt as well as Sectigo. -->
+            <certificates src="@raw/update_isrg_root_x1" />
+            <certificates src="@raw/update_isrg_root_x2" />
             <certificates src="@raw/update_sectigo_public_server_authentication_root_e46" />
         </trust-anchors>
     </domain-config>
