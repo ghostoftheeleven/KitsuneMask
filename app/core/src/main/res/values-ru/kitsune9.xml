@@ -1,0 +1,8 @@
+<resources>
+    <string name="km9_in_app">Код в Kitsune</string>
+    <string name="km9_split_search">В режиме разделённого экрана откройте рядом с Kitsune «Беспроводную отладку» и выберите сопряжение по коду. Оставьте окно открытым. Kitsune найдёт оба порта.</string>
+    <string name="km9_beside">Открыть настройки рядом</string>
+    <string name="km9_connect">Подключиться</string>
+    <string name="km9_wait_in_app">Введите код в Kitsune → Shizuku.</string>
+    <string name="km9_notification_choice">Введите код в Kitsune на разделённом экране или разрешите уведомления для ввода через шторку.</string>
+</resources>

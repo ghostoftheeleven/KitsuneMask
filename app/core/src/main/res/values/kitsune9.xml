@@ -1,0 +1,8 @@
+<resources>
+    <string name="km9_in_app">Code in Kitsune</string>
+    <string name="km9_split_search">Open Wireless debugging next to Kitsune in split screen and select Pair device with pairing code. Keep the dialog open. Kitsune will find both ports.</string>
+    <string name="km9_beside">Open settings alongside</string>
+    <string name="km9_connect">Connect</string>
+    <string name="km9_wait_in_app">Enter the code in Kitsune → Shizuku.</string>
+    <string name="km9_notification_choice">Enter the code in Kitsune using split screen, or allow notifications to enter it from the notification drawer.</string>
+</resources>

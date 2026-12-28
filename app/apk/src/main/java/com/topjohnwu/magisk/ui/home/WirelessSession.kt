@@ -11,14 +11,24 @@ internal enum class WirelessFailure {
     }
 }
 
+internal enum class WirelessMode(val inApp: Boolean, val reconnect: Boolean) {
+    NOTIFICATION(false, false), IN_APP(true, false),
+    RECONNECT(false, true), RECONNECT_IN_APP(true, true);
+
+    companion object {
+        fun forSavedKey(notifications: Boolean) = if (notifications) RECONNECT else RECONNECT_IN_APP
+    }
+}
+
 internal fun wirelessIssue(
     wifi: Boolean?, developer: Boolean?, debugging: Boolean?, notifications: Boolean, local: Boolean,
     previous: WirelessFailure?,
 ): WirelessFailure? = when {
     wifi == false -> WirelessFailure.WIFI_OFFLINE
+    developer == false -> WirelessFailure.DEVELOPER_OFF
+    !local && previous == WirelessFailure.LOCAL_NETWORK -> WirelessFailure.LOCAL_NETWORK
     !notifications -> WirelessFailure.NOTIFICATIONS
     !local -> WirelessFailure.LOCAL_NETWORK
-    developer == false -> WirelessFailure.DEVELOPER_OFF
     debugging == false -> WirelessFailure.DEBUGGING_OFF
     previous in listOf(WirelessFailure.NOTIFICATIONS, WirelessFailure.LOCAL_NETWORK, WirelessFailure.DEBUGGING_OFF,
         WirelessFailure.DEVELOPER_OFF, WirelessFailure.WIFI_OFFLINE) -> null
@@ -53,11 +63,20 @@ internal class WirelessSession(trySavedKey: Boolean) {
 
     val step: Step get() = launchStep ?: when {
         submittedPromptId != null -> Step.PAIRING
+        // An Android pairing dialog may outlive a cancelled attempt. An explicit
+        // reconnect should still try the saved key before asking for another code.
+        search == Search.SAVED -> if (connectPort != null) Step.START else Step.SEARCH
         !paired && pairingPort != null -> Step.CODE
-        (paired || search == Search.SAVED) && connectPort != null -> Step.START
+        paired && connectPort != null -> Step.START
         paired -> Step.WAIT_CONNECT
         else -> Step.SEARCH
     }
+
+    val operationInFlight: Boolean
+        get() = when (step) {
+            Step.PAIRING, Step.STARTING, Step.CONFIRMING -> true
+            else -> false
+        }
 
     val timeout: WirelessFailure get() = when (step) {
         Step.SEARCH -> when (search) {
@@ -88,6 +107,15 @@ internal class WirelessSession(trySavedKey: Boolean) {
         if (step != Step.CODE || id != promptId || !validPairingCode(code)) return null
         submittedPromptId = id
         return pairingPort
+    }
+
+    /** A UI callback belongs to one advertisement, even if Android later reuses the port. */
+    fun codeRequest(onSubmit: (Int, String) -> Unit): ((String) -> Unit)? {
+        if (step != Step.CODE) return null
+        val id = promptId
+        return { input ->
+            if (step == Step.CODE && promptId == id && validPairingCode(input)) onSubmit(id, input)
+        }
     }
 
     fun pairingFinished(success: Boolean) {

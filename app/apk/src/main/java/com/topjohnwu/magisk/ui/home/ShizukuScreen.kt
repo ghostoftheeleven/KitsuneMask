@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -68,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -335,8 +337,15 @@ private fun ServicePanel(modifier: Modifier, openedFromTile: Long, superuser: Su
     val pid = state.serverPid
     val mode = state.mode
     val enabled = state.running && !busy && state.prompts.isEmpty()
+    val wireless = if (Build.VERSION.SDK_INT >= 30 && !state.running) {
+        ShizukuWirelessPair.progress.collectAsStateWithLifecycle().value
+    } else null
+    val shortWindow = LocalWindowInfo.current.containerDpSize.height < 500.dp
+    LaunchedEffect(wireless?.submitCode) {
+        if (wireless?.submitCode != null) list.scrollToItem(0)
+    }
     LazyColumn(
-        modifier,
+        modifier.imePadding(),
         state = list,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -347,11 +356,17 @@ private fun ServicePanel(modifier: Modifier, openedFromTile: Long, superuser: Su
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(if (shortWindow) 12.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (shortWindow) 8.dp else 12.dp)) {
+                    if (!shortWindow || state.running || wireless == null) Row(
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         StatusIcon(state.running)
                         Column(Modifier.weight(1f)) {
-                            Text(statusText(state), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (wireless?.inApp == true) stringResource(R.string.km_pairing_channel) else statusText(state),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
                             if (mode != null && state.running) {
                                 Text(stringResource(R.string.km_service_uid_pid, mode.uid, pid),
                                     style = MaterialTheme.typography.bodySmall)
@@ -369,7 +384,7 @@ private fun ServicePanel(modifier: Modifier, openedFromTile: Long, superuser: Su
                     if (busy) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     } else if (!state.running) {
-                        if (updated) {
+                        if (updated && wireless == null) {
                             Text(stringResource(R.string.km7_updated), style = MaterialTheme.typography.bodyMedium)
                             if (previous != null && context.canRestart(previous)) {
                                 FilledTonalButton(onClick = { confirmation = ConfirmAction.RESTART }) {
@@ -380,7 +395,7 @@ private fun ServicePanel(modifier: Modifier, openedFromTile: Long, superuser: Su
                                 Text(stringResource(R.string.km7_dismiss))
                             }
                         }
-                        StoppedContent()
+                        StoppedContent(wireless)
                     } else {
                         if (state.needsRestart(BuildConfig.MANAGER_VERSION_CODE)) {
                             Text(stringResource(R.string.km6_shz_version_mismatch),

@@ -15,6 +15,70 @@ import org.junit.Test
 class WirelessSessionTest {
     private val session = WirelessSession(trySavedKey = false)
 
+    @Test fun inAppCodeWaitsForLocalPairingAndConsumesOneSubmission() {
+        val ports = mutableListOf<Int>()
+        fun submit(id: Int, code: String) {
+            assertEquals("000012", code)
+            ports += requireNotNull(session.submit(id, code))
+        }
+        assertNull(session.codeRequest(::submit))
+        session.discovered(CONNECT, 41001)
+        assertNull(session.codeRequest(::submit))
+        session.discovered(PAIR, 41002)
+        val answer = requireNotNull(session.codeRequest(::submit))
+        for (invalid in listOf("", "00123", "0000123", "1234 a", "１２３４５６")) answer(invalid)
+        assertTrue(ports.isEmpty())
+        answer("000012")
+        answer("000012")
+        assertEquals(listOf(41002), ports)
+        assertNull(session.codeRequest(::submit))
+        session.pairingFinished(true)
+        assertEquals(41001, session.beginStart())
+    }
+
+    @Test fun closingTheSystemDialogInvalidatesTheFieldEvenWhenThePortIsReused() {
+        session.discovered(PAIR, 41002)
+        val old = requireNotNull(session.codeRequest { _, _ -> error("stale answer") })
+        session.discovered(PAIR, null)
+        old("123456")
+        session.discovered(PAIR, 41002)
+        old("123456")
+        assertEquals(Step.CODE, session.step)
+        val current = requireNotNull(session.codeRequest { id, code -> session.submit(id, code) })
+        current("567890")
+        assertEquals(Step.PAIRING, session.step)
+        session.pairingFinished(false)
+        assertNull(session.codeRequest { _, _ -> error("no prompt") })
+        session.discovered(PAIR, 41003)
+        current("567890")
+        assertEquals(Step.CODE, session.step)
+    }
+
+    @Test fun networkDenialStaysActionableWhenNotificationsAreAlsoOff() {
+        assertEquals(WirelessFailure.LOCAL_NETWORK,
+            wirelessIssue(true, true, true, false, false, WirelessFailure.LOCAL_NETWORK))
+        assertEquals(WirelessFailure.WIFI_OFFLINE,
+            wirelessIssue(false, true, true, false, false, WirelessFailure.LOCAL_NETWORK))
+        assertEquals(WirelessFailure.NOTIFICATIONS,
+            wirelessIssue(true, true, true, false, true, WirelessFailure.LOCAL_NETWORK))
+    }
+
+    @Test fun inlineOnlySkipsTheNotificationGate() {
+        val device = WirelessConditions(true, true, true, notifications = false, local = true)
+        assertEquals(WirelessFailure.NOTIFICATIONS, device.issue(null))
+        assertEquals(WirelessMode.RECONNECT_IN_APP, WirelessMode.forSavedKey(false))
+        assertEquals(WirelessMode.RECONNECT, WirelessMode.forSavedKey(true))
+        for (mode in listOf(WirelessMode.IN_APP, WirelessMode.RECONNECT_IN_APP)) {
+            assertNull(device.issue(WirelessFailure.NOTIFICATIONS, mode))
+            assertEquals(WirelessFailure.LOCAL_NETWORK, device.copy(local = false).issue(null, mode))
+            assertEquals(WirelessFailure.WIFI_OFFLINE, device.copy(wifi = false).issue(null, mode))
+            assertEquals(WirelessFailure.DEVELOPER_OFF, device.copy(developer = false).issue(null, mode))
+            assertEquals(WirelessFailure.DEBUGGING_OFF, device.copy(debugging = false).issue(null, mode))
+        }
+        assertFalse(WirelessMode.IN_APP.reconnect)
+        assertTrue(WirelessMode.RECONNECT_IN_APP.reconnect)
+    }
+
     @Test fun liveConditionsOverrideStaleErrorsAndOfflineIsNotARejectedKey() {
         fun issue(wifi: Boolean?, dev: Boolean?, debug: Boolean?, prompts: Boolean, local: Boolean,
                   previous: WirelessFailure? = null) = wirelessIssue(wifi, dev, debug, prompts, local, previous)
@@ -177,6 +241,8 @@ class WirelessSessionTest {
         val saved = WirelessSession(trySavedKey = true)
         saved.discovered(PAIR, 41002)
         saved.discovered(CONNECT, 41001)
+        saved.beginStart()
+        saved.savedKeyRejected()
         assertEquals(Step.CODE, saved.step)
         val id = saved.promptId
         saved.submit(id, "123456")
@@ -188,6 +254,33 @@ class WirelessSessionTest {
         assertEquals(41002, saved.submit(saved.promptId, "654321"))
         saved.pairingFinished(true)
         assertEquals(41001, saved.beginStart())
+    }
+
+    @Test fun leftoverPairingDialogCannotReplaceExplicitReconnect() {
+        val saved = WirelessSession(trySavedKey = true)
+        saved.discovered(PAIR, 41002)
+        assertEquals(Step.SEARCH, saved.step)
+        assertNull(saved.codeRequest { _, _ -> error("no prompt during reconnect") })
+        saved.discovered(CONNECT, 41001)
+        assertEquals(41001, saved.beginStart())
+        saved.commandSent()
+        assertEquals(Step.CONFIRMING, saved.step)
+        assertNull(saved.submit(saved.promptId, "000012"))
+    }
+
+    @Test fun onlyAnOperationAlreadyInFlightCanFinishAfterSearchExpires() {
+        assertFalse(session.operationInFlight)
+        session.discovered(PAIR, 41002)
+        assertFalse(session.operationInFlight)
+        session.submit(session.promptId, "000012")
+        assertTrue(session.operationInFlight)
+        session.pairingFinished(true)
+        assertFalse(session.operationInFlight)
+        session.discovered(CONNECT, 41001)
+        session.beginStart()
+        assertTrue(session.operationInFlight)
+        session.commandSent()
+        assertTrue(session.operationInFlight)
     }
 
     @Test

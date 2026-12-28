@@ -1,6 +1,6 @@
 # Проверка на эмуляторе Android SDK
 
-**Проверяйте Alpha 8 на отдельном AVD без личных данных.** Для первого запуска подойдёт AOSP Android 12, API 31, `default/x86_64`. У физического устройства другая загрузочная цепочка. Здесь нет инструкции для телефона.
+**Проверяйте Alpha 9 на отдельном AVD без личных данных.** Для первого запуска подойдёт AOSP Android 12, API 31, `default/x86_64`. У физического устройства другая загрузочная цепочка. Здесь нет инструкции для телефона.
 
 ## Перед началом
 
@@ -16,7 +16,7 @@ emulator -avd KitsuneTest -port 5554 -no-snapshot
 
 ```sh
 export ANDROID_SERIAL=emulator-5554
-APK="$HOME/Downloads/Kitsune-Mask-31.1-alpha.8.apk"
+APK="$HOME/Downloads/Kitsune-Mask-31.1-alpha.9.apk"
 adb -s "$ANDROID_SERIAL" emu avd name
 python3 -B kitsune/avd_check.py stock --serial "$ANDROID_SERIAL"
 ```
@@ -41,7 +41,7 @@ python3 -B kitsune/avd_check.py manager --serial "$ANDROID_SERIAL" --apk "$APK"
 emulator -avd KitsuneTest -port 5554 -no-snapshot -ramdisk "$TEST_DIR/kitsune.img" -feature -SystemAsRoot
 ```
 
-Откройте Kitsune Mask. Если появится запрос дополнительной настройки, подтвердите его, дождитесь перезагрузки и откройте приложение снова. На главной странице должны совпадать названия версий менеджера и ядра Magisk. Коды различаются намеренно. Для Alpha 8 это `3110008` и `31100`. После загрузки выполните в терминале с теми же `ANDROID_SERIAL` и `APK` следующую проверку.
+Откройте Kitsune Mask. Если появится запрос дополнительной настройки, подтвердите его, дождитесь перезагрузки и откройте приложение снова. На главной странице должны совпадать названия версий менеджера и ядра Magisk. Коды различаются намеренно. Для Alpha 9 это `3110009` и `31100`. После загрузки выполните в терминале с теми же `ANDROID_SERIAL` и `APK` следующую проверку.
 
 ```sh
 python3 -B kitsune/avd_check.py active --serial "$ANDROID_SERIAL" --apk "$APK"
@@ -51,7 +51,7 @@ python3 -B kitsune/avd_check.py active --serial "$ANDROID_SERIAL" --apk "$APK"
 
 ## Обновление поверх предыдущей сборки
 
-Если нужно обновить только менеджер с Alpha 7, воспользуйтесь [обновлением из приложения](UPDATES.md). Дальнейшие шаги относятся к обновлению менеджера вместе с системной частью Magisk на AVD.
+Если нужно обновить только менеджер с Alpha 8, воспользуйтесь [обновлением из приложения](UPDATES.md). Дальнейшие шаги относятся к обновлению менеджера вместе с системной частью Magisk на AVD.
 
 1. Убедитесь, что у менеджеров совпадают идентификатор пакета и сертификат. У нового APK должен быть больший Android `versionCode`. Сохраните копию остановленного AVD. Запомните тему и UID приложения. Эту сборку нельзя установить как обновление оригинального Kitsune 27001, официального Magisk или локальной debug-сборки.
 2. Для того же виртуального устройства подготовьте **новую** копию ramdisk из чистого образа SDK с новым APK. Сохраните прежнюю копию до конца проверки. Команда подготовки та же, что для чистой установки, с новым каталогом результата.
@@ -76,4 +76,4 @@ python3 -B kitsune/qa_assets.py KitsuneSkip.zip --skip-mount
 
 Оба ZIP содержат описание и текстовые маркеры. В первом варианте после установки через менеджер и перезагрузки в `/system/fonts/kitsune-qa.txt` ожидается `kitsune`, а в `kitsune-order.txt` — `upstream`. Файл `kitsune-ignored.unsupported` должен отсутствовать. При отключении модуля и после установки варианта `skip_mount` с перезагрузкой оба маркера должны отсутствовать. Удалите тестовый модуль через менеджер и повторите проверку после перезапуска.
 
-[Матрица Alpha 8](QA.md) · [Параметры Android Emulator](https://developer.android.com/studio/run/emulator-commandline) · [Тесты Magisk](../docs/build.md)
+[Матрица Alpha 9](QA.md) · [Параметры Android Emulator](https://developer.android.com/studio/run/emulator-commandline) · [Тесты Magisk](../docs/build.md)

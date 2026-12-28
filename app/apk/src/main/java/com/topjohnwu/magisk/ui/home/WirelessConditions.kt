@@ -61,8 +61,8 @@ internal data class WirelessConditions(
     val wifi: Boolean?, val developer: Boolean?, val debugging: Boolean?,
     val notifications: Boolean, val local: Boolean,
 ) {
-    fun issue(previous: WirelessFailure?) =
-        wirelessIssue(wifi, developer, debugging, notifications, local, previous)
+    fun issue(previous: WirelessFailure?, mode: WirelessMode = WirelessMode.NOTIFICATION) =
+        wirelessIssue(wifi, developer, debugging, mode.inApp || notifications, local, previous)
 }
 
 @RequiresApi(30)

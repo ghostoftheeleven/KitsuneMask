@@ -42,9 +42,11 @@
 
 Use the owner profile on Android 11 or later. Connect to a trusted Wi-Fi network and enable Developer options.
 
-1. Open **Shizuku → Service**. Follow the prompt below the status to connect to Wi-Fi, grant notification and local network permissions if required, or start the service.
-2. In Developer options, turn on **Wireless debugging** and select **Pair device with pairing code**.
-3. Keep the dialog open. Tap **Enter code** in the **Shizuku pairing code** notification and submit the six digits. If no banner appears, swipe down and expand the notification. Check the channel importance in **Shizuku → ⓘ**.
+1. Open **Shizuku → Service → Code in Kitsune → Open settings alongside**. If Android opens Settings full screen, use Recents to put Settings and Kitsune in split screen.
+2. In Developer options, turn on **Wireless debugging** and select **Pair device with pairing code**. Keep the pairing dialog open.
+3. Enter the six digits in Kitsune and tap **Connect**. Kitsune finds both ports automatically. This method works with notifications turned off.
+
+If split screen is unavailable, allow notifications and start over Wi-Fi. Expand the **Shizuku pairing code** notification to enter the code. To enter the ports manually, tap **More**. On Android 17, automatic discovery requires local network access.
 
 Next time, tap **Start via Wi-Fi**. If wireless debugging is on and Android still trusts Kitsune, the service starts without opening Settings or asking for another code. After a disconnect, reconnect to Wi-Fi and follow the prompt below the service status. To pair again, tap **More → Enter a new code**. [Detailed instructions](PACKAGES.md#запуск-по-wi-fi).
 
@@ -116,7 +118,7 @@ The script checks file size, checksum and certificate against the [release recor
 
 For a [local build](BUILD.md), clone `main` with its submodules. To reproduce a release, use its tag or [source archive](BUILD.md#архив-исходников). The detailed guides are in Russian.
 
-- [Test results](QA.md) · [Alpha 8 plan](PLAN-ALPHA-8.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
+- [Test results](QA.md) · [Alpha 9 plan and Beta criteria](PLAN-ALPHA-9.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
 - [Contributing](../CONTRIBUTING.md) · [Report a bug](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose) · [Report a vulnerability privately](../SECURITY.md)
 
 ---

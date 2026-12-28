@@ -66,9 +66,9 @@ internal fun Context.localNetworkAllowed() = Build.VERSION.SDK_INT < 37 ||
     checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
 @RequiresApi(30)
-internal fun Context.wirelessBlocker(): WirelessFailure? = when {
+internal fun Context.wirelessBlocker(mode: WirelessMode): WirelessFailure? = when {
     wifiConnected() == false -> WirelessFailure.WIFI_OFFLINE
-    !pairNotificationsEnabled() -> WirelessFailure.NOTIFICATIONS
+    !mode.inApp && !pairNotificationsEnabled() -> WirelessFailure.NOTIFICATIONS
     !localNetworkAllowed() -> WirelessFailure.LOCAL_NETWORK
     else -> null
 }
@@ -76,7 +76,8 @@ internal fun Context.wirelessBlocker(): WirelessFailure? = when {
 internal fun Context.canReconnect(): Boolean {
     if (Build.VERSION.SDK_INT < 30 || !shizukuAvailable || ShizukuWirelessPair.progress.value != null) return false
     return runCatching {
-        conditions().issue(null) == null &&
+        val current = conditions()
+        current.issue(null, WirelessMode.forSavedKey(current.notifications)) == null &&
             trySavedPairing(WirelessService.hasLocalKey(this), ShizukuWirelessPair.savedFailure(this))
     }.getOrDefault(false)
 }
@@ -85,9 +86,10 @@ internal fun Context.canReconnect(): Boolean {
 internal fun Context.reconnectSaved(): Boolean {
     if (ServiceClient.state.value.running || !canReconnect()) return false
     return try {
-        if (wirelessBlocker() != null) return false
+        val mode = WirelessMode.forSavedKey(pairChannel().enabled)
+        if (wirelessBlocker(mode) != null) return false
         ShizukuWirelessPair.clearFailure(this)
-        ShizukuWirelessPair.start(this, reconnect = true)
+        ShizukuWirelessPair.start(this, mode)
         true
     } catch (_: RuntimeException) {
         ShizukuWirelessPair.recordFailure(this, WirelessFailure.DISCOVERY)
@@ -275,7 +277,7 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
                     }
                     DiagnosticRow(R.string.km6_shz_discovery, stringResource(outcome.title))
                     Text(stringResource(R.string.km6_shz_probe_hint), style = MaterialTheme.typography.bodySmall)
-                    if (progress != null) Text(stringResource(progress), style = MaterialTheme.typography.bodyMedium)
+                    if (progress != null) Text(stringResource(progress.message), style = MaterialTheme.typography.bodyMedium)
                     val failure = WirelessFailure.restore(facts["lastFailure"])
                     if (!probing && !launching && failure != null && failure != WirelessFailure.WIFI_OFFLINE &&
                         outcome != DiscoveryState.OFFLINE) {

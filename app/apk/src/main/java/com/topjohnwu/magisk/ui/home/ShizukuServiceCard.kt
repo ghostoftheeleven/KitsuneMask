@@ -206,7 +206,7 @@ internal suspend fun startRootService(context: Context): Boolean {
 
 @SuppressLint("LogNotTimber")
 @Composable
-internal fun StoppedContent() {
+internal fun StoppedContent(wireless: WirelessProgress?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sourceDir = remember(context) { context.applicationInfo.sourceDir }
@@ -271,6 +271,7 @@ internal fun StoppedContent() {
 
     if (Build.VERSION.SDK_INT >= 30) {
         WirelessStartPanel(
+            progress = wireless,
             enabled = !busy,
             expanded = manual,
             onStart = {
@@ -291,7 +292,7 @@ internal fun StoppedContent() {
                 Icon(if (manual) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }
         }
-        if (ShizukuWirelessPair.progress.collectAsStateWithLifecycle().value != null) return
+        if (wireless != null) return
     }
 
     if (manual || Build.VERSION.SDK_INT < 30) {
