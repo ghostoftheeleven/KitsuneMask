@@ -50,7 +50,7 @@ internal enum class DiscoveryState(val title: Int) {
     SEARCHING(R.string.km6_shz_searching),
     FOUND(R.string.km6_shz_found),
     TIMEOUT(R.string.km6_shz_not_found),
-    FAILED(R.string.km6_shz_failed),
+    FAILED(R.string.km6_shz_failed), OFFLINE(R.string.km7_wifi_offline),
 }
 
 // Only the last outcome is retained in memory. No endpoint data goes to the report.
@@ -58,11 +58,12 @@ internal object LastDiscovery {
     @Volatile var state = DiscoveryState.IDLE
 }
 
-private fun Context.localNetworkAllowed() = Build.VERSION.SDK_INT < 37 ||
+internal fun Context.localNetworkAllowed() = Build.VERSION.SDK_INT < 37 ||
     checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
 @RequiresApi(30)
 internal fun Context.wirelessBlocker(): WirelessFailure? = when {
+    wifiConnected() == false -> WirelessFailure.WIFI_OFFLINE
     !pairNotificationsEnabled() -> WirelessFailure.NOTIFICATIONS
     !localNetworkAllowed() -> WirelessFailure.LOCAL_NETWORK
     else -> null
@@ -71,7 +72,7 @@ internal fun Context.wirelessBlocker(): WirelessFailure? = when {
 internal fun Context.canReconnect(): Boolean {
     if (Build.VERSION.SDK_INT < 30 || !shizukuAvailable || ShizukuWirelessPair.progress.value != null) return false
     return runCatching {
-        canShowPairNotifications() && localNetworkAllowed() && debuggingState() != "off" &&
+        conditions().issue(null) == null &&
             trySavedPairing(WirelessService.hasLocalKey(this), ShizukuWirelessPair.savedFailure(this))
     }.getOrDefault(false)
 }
@@ -101,7 +102,7 @@ private fun Context.debuggingState(): String {
 }
 
 /** Read-only snapshot. Never starts a network check or requests a permission. */
-internal fun shizukuDiagnostics(context: Context): Map<String, String> {
+internal fun shizukuDiagnostics(context: Context, connected: Boolean? = null): Map<String, String> {
     val state = ServiceClient.state.value
     val wifi = Build.VERSION.SDK_INT >= 30
     val prompts = ServiceClient.promptNotificationsEnabled(context)
@@ -123,6 +124,11 @@ internal fun shizukuDiagnostics(context: Context): Map<String, String> {
             else -> "denied"
         },
         "wirelessDebugging" to context.debuggingState(),
+        "wifi" to if (!wifi) "unsupported" else when (connected ?: context.wifiConnected()) {
+            true -> "on"
+            false -> "off"
+            null -> "unknown"
+        },
         "discovery" to if (wifi) LastDiscovery.state.name.lowercase() else "unsupported",
         "lastFailure" to if (Build.VERSION.SDK_INT >= 30) {
             ShizukuWirelessPair.savedFailure(context)?.name ?: "none"
@@ -133,6 +139,7 @@ internal fun shizukuDiagnostics(context: Context): Map<String, String> {
 @RequiresApi(30)
 private suspend fun probeLocalService(context: Context): DiscoveryState {
     val answer = CompletableDeferred<DiscoveryState>()
+    val stop = context.observeWifi { connected -> if (!connected) answer.complete(DiscoveryState.OFFLINE) }
     return try {
         WirelessDiscovery(
             context,
@@ -146,6 +153,8 @@ private suspend fun probeLocalService(context: Context): DiscoveryState {
         throw e
     } catch (_: RuntimeException) {
         DiscoveryState.FAILED
+    } finally {
+        stop()
     }
 }
 
@@ -176,7 +185,7 @@ private fun DiagnosticRow(label: Int, status: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(status, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -191,15 +200,22 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
     } else null
     val launching = progress != null
     LifecycleResumeEffect(context) {
+        val stop = if (Build.VERSION.SDK_INT >= 30) {
+            context.observeWifi { connected -> facts = shizukuDiagnostics(context, connected) }
+        } else null
         facts = shizukuDiagnostics(context)
-        onPauseOrDispose { probing = false }
+        onPauseOrDispose {
+            stop?.invoke()
+            probing = false
+        }
     }
     LaunchedEffect(probing, progress) {
         if (!probing || launching || Build.VERSION.SDK_INT < 30) {
             probing = false
             result = LastDiscovery.state
         } else {
-            result = probeLocalService(context)
+            result = if (context.wifiConnected() == false) DiscoveryState.OFFLINE else probeLocalService(context)
+            if (context.wifiConnected() == false) result = DiscoveryState.OFFLINE
             if (ShizukuWirelessPair.progress.value == null) LastDiscovery.state = result
             probing = false
         }
@@ -216,6 +232,11 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
                     if (facts["promptNotifications"] == "on") R.string.km6_shz_on else R.string.km6_shz_off
                 ))
                 if (Build.VERSION.SDK_INT >= 30) {
+                    DiagnosticRow(R.string.km7_wifi_label, stringResource(when (facts["wifi"]) {
+                        "on" -> R.string.km6_shz_on
+                        "off" -> R.string.km6_shz_off
+                        else -> R.string.km7_unknown
+                    }))
                     DiagnosticRow(R.string.km6_shz_pair_channel, stringResource(
                         if (facts["pairNotifications"] == "on") R.string.km6_shz_on else R.string.km6_shz_off
                     ))
@@ -229,19 +250,29 @@ internal fun ShizukuDiagnosticsDialog(dismiss: () -> Unit) {
                         "off" -> R.string.km6_shz_off
                         else -> R.string.km6_shz_unknown
                     }))
-                    val outcome = if (probing) DiscoveryState.SEARCHING else result
+                    val outcome = when {
+                        facts["wifi"] == "off" -> DiscoveryState.OFFLINE
+                        probing -> DiscoveryState.SEARCHING
+                        result == DiscoveryState.OFFLINE -> DiscoveryState.IDLE
+                        else -> result
+                    }
                     DiagnosticRow(R.string.km6_shz_discovery, stringResource(outcome.title))
                     Text(stringResource(R.string.km6_shz_probe_hint), style = MaterialTheme.typography.bodySmall)
                     if (progress != null) Text(stringResource(progress), style = MaterialTheme.typography.bodyMedium)
-                    WirelessFailure.restore(facts["lastFailure"])?.let {
-                        Text(stringResource(it.message), style = MaterialTheme.typography.bodyMedium,
+                    val failure = WirelessFailure.restore(facts["lastFailure"])
+                    if (failure != null && failure != WirelessFailure.WIFI_OFFLINE && outcome != DiscoveryState.OFFLINE) {
+                        Text(stringResource(failure.message), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error)
                     }
                     FilledTonalButton(
-                        enabled = !probing && !launching && network,
+                        enabled = !probing && !launching && network && outcome != DiscoveryState.OFFLINE,
                         onClick = { probing = true },
                     ) { Text(stringResource(R.string.km6_shz_probe)) }
-                    if (!notifications || !network) {
+                    if (facts["wifi"] == "off") {
+                        TextButton(onClick = dropUnlessResumed {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                        }) { Text(stringResource(R.string.km7_wifi_connect)) }
+                    } else if (!notifications || !network) {
                         TextButton(onClick = dropUnlessResumed {
                             val intent = if (!network) {
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())

@@ -87,6 +87,7 @@ internal data class ClientAppInfo(
     val pkg: String,
     val label: String,
     val uid: Int,
+    val installedAt: Long = 0L,
 )
 
 private fun durationLabel(ms: Long): Int = when (ms) {
@@ -136,7 +137,7 @@ internal fun loadClientApps(context: Context): List<ClientAppInfo> {
                 .filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }
                 .trim().take(64)
         }.getOrDefault("").ifBlank { pkg }
-        result.add(ClientAppInfo(pkg, label, info.uid))
+        result.add(ClientAppInfo(pkg, label, info.uid, pi.firstInstallTime))
     }
     return result.sortedBy { it.label.lowercase() }
 }
@@ -161,7 +162,8 @@ internal fun ShizukuPrompts(target: PromptTarget?, onConsumed: (PromptTarget) ->
         ServiceClient.setUiResumed(true)
         onPauseOrDispose { ServiceClient.setUiResumed(false) }
     }
-    LaunchedEffect(state.running) {
+    LaunchedEffect(state.running, state.mode, state.serverVersion) {
+        if (state.running) state.mode?.let { ManagerUpdateMonitor.observedMode(context, it, state.serverVersion) }
         if (state.running && Build.VERSION.SDK_INT >= 30) ShizukuWirelessPair.clearFailure(context)
     }
 
@@ -270,6 +272,7 @@ internal fun StoppedContent() {
     if (Build.VERSION.SDK_INT >= 30) {
         WirelessStartPanel(
             enabled = !busy,
+            expanded = manual,
             onStart = {
                 status = 0
                 manual = false

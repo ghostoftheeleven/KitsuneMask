@@ -15,21 +15,21 @@
 > **Use a dedicated Android emulator and keep a clean backup.** Installation and recovery on physical devices are untested. Do not flash this build on a phone.
 
 <p align="center">
-  <img src="images/front-en.png" width="32%" alt="Shizuku section in Kitsune Mask">
-  <img src="images/theme-en.png" width="32%" alt="Kitsune settings backup">
-  <img src="images/zip-en.png" width="32%" alt="Module ZIP preview before installation">
+  <img src="images/alpha7-modules-en.png" width="32%" alt="Two modules selected for disabling">
+  <img src="images/alpha7-card-en.png" width="32%" alt="Shizuku access time remaining and recent activity for Canta">
+  <img src="images/alpha7-backup-en.png" width="32%" alt="Comparing module versions before restoring settings">
 </p>
 
 ## Features
 
 | Section | What you can do |
 |---|---|
-| **Home** | Check the manager and Magisk versions, read **What’s new**, or tap **Device** to open diagnostics. |
-| **[Shizuku](PACKAGES.md)** | Start the service through ADB or Magisk, sort apps by recent activity, grant or revoke access and review decisions. |
-| **[Modules](STATUS.md#совместимость-модулей)** | Preview a ZIP without root. With Magisk running, compare versions, check for possible conflicts, install a module or disable all modules. |
+| **Home** | Check the manager and Magisk versions, read **What’s new**, resume an APK download or tap **Device** for diagnostics. |
+| **[Shizuku](PACKAGES.md)** | Start the service through ADB or Magisk. Tap an app to see how much time is left, revoke access or review its history. |
+| **[Modules](STATUS.md#совместимость-модулей)** | Preview a ZIP without root. With Magisk running, check for conflicts, install a module, disable selected modules and review changes after reboot. |
 | **Superuser** | Grant root access for a few minutes or until you revoke it. Protect approval with your screen lock or biometrics. |
-| **Logs** | Search and save matching entries. Without Magisk, you see entries from the Kitsune process. Clearing them in Kitsune leaves the Android system log intact. |
-| **Settings** | Back up preferences, save a diagnostic report and configure [update notifications](UPDATES.md). |
+| **Logs** | Filter by text, level and time, then review the number of entries before exporting. Without Magisk, you see the Kitsune process log. |
+| **Settings** | Search by name or description, compare a backup, save a diagnostic report and configure [update notifications](UPDATES.md). |
 
 ## Getting started
 
@@ -42,11 +42,11 @@
 
 Use the owner profile on Android 11 or later. Connect to a trusted Wi-Fi network and enable Developer options.
 
-1. Open **Shizuku → Service** and tap **Start via Wi-Fi**. Allow notifications and local network access when prompted.
+1. Open **Shizuku → Service**. Follow the prompt below the status to connect to Wi-Fi, grant notification and local network permissions if required, or start the service.
 2. In Developer options, turn on **Wireless debugging** and select **Pair device with pairing code**.
 3. Keep the dialog open. When Kitsune finds the service, expand its notification, tap **Enter code** and submit the six digits.
 
-Next time, tap **Start via Wi-Fi** again. If wireless debugging is on and Android still trusts Kitsune, the service starts without opening Settings or asking for another code. If discovery fails, tap **More** and follow the [manual pairing guide](PACKAGES.md#запуск-по-wi-fi).
+Next time, tap **Start via Wi-Fi**. If wireless debugging is on and Android still trusts Kitsune, the service starts without opening Settings or asking for another code. After a disconnect, reconnect to Wi-Fi and follow the prompt below the service status. To pair again, tap **More → Enter a new code**. [Detailed instructions](PACKAGES.md#запуск-по-wi-fi).
 
 Tap **ⓘ** in **Shizuku** for connection diagnostics. For quick access, add the [Shizuku tile](PACKAGES.md#плитка-быстрых-настроек). On Android 13 and later, tap **Add Quick Settings tile**.
 
@@ -65,7 +65,7 @@ Kitsune checks the archive without running scripts. Matching paths and IDs can r
 <summary><strong>Transfer preferences and save a report</strong></summary>
 
 1. Open **Settings → Backup** and tap **Save a copy**. The JSON file contains your language, color mode and startup update preference. With Magisk running, it also lists installed modules and their versions.
-2. On the other device, tap **Open a backup**, review the changes and tap **Apply selected changes**. The module list is for reference only. You choose which modules to install and which apps to grant access to. The file excludes pairing keys, logs and history.
+2. Tap **Open a backup**, select the preferences you want and tap **Apply selected changes**. When both module lists are available, you can compare versions and see which modules appear on only one side. You can still restore preferences without Magisk. Modules and permissions stay unchanged. The file excludes pairing keys, logs and history.
 3. To file a bug report, open **Settings → Diagnostics** and tap **Save report**. The report includes system information, component status and recent activity. It excludes app names, network addresses, commands and log contents.
 
 </details>
@@ -75,7 +75,7 @@ Kitsune checks the archive without running scripts. Matching paths and IDs can r
 
 In **Updates**, tap **Check** → **Download APK** → **Install**. Confirm the update in Android. Keep the app installed and leave its data intact.
 
-In **Settings → Updates**, you can enable **Check at startup** and **Update notifications** independently and view **Update history**. During an APK download, tap **Pause** and **Resume** if your installed version offers them.
+In **Settings → Updates**, you can enable **Check at startup** and **Update notifications** independently and view **Update history**. In Alpha 7, a partial APK download appears on **Home** after you reopen the manager. Tap **Resume** to check the release again and download the remaining bytes.
 
 The update replaces only the manager. [Update the Magisk core](AVD.md#обновление-поверх-предыдущей-сборки) separately. If Shizuku stops, start it again. If Kitsune detects an older service, tap **Restart**. You need to grant access to your apps again whenever the service stops.
 
@@ -116,7 +116,7 @@ The script checks file size, checksum and certificate against the [release recor
 
 For a [local build](BUILD.md), clone `main` with its submodules. To reproduce a release, use its tag or [source archive](BUILD.md#архив-исходников). The detailed guides are in Russian.
 
-- [Test results](QA.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
+- [Test results](QA.md) · [Alpha 7 plan](PLAN-ALPHA-7.md) · [Compatibility](STATUS.md) · [Upstream integration](UPSTREAM.md)
 - [Contributing](../CONTRIBUTING.md) · [Report a bug](https://github.com/ghostoftheeleven/KitsuneMask/issues/new/choose) · [Report a vulnerability privately](../SECURITY.md)
 
 ---

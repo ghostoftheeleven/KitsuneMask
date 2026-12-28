@@ -1,6 +1,7 @@
 package com.topjohnwu.magisk.ui.home
 
 import com.topjohnwu.magisk.core.update.ManagerDownload
+import com.topjohnwu.magisk.core.update.SavedDownload
 import com.topjohnwu.magisk.core.update.ManagerPolicy
 import com.topjohnwu.magisk.core.update.ManagerRelease
 import com.topjohnwu.magisk.core.update.ReleaseFile
@@ -31,6 +32,20 @@ class ManagerDownloadTest {
     private val release = ManagerRelease("v31.1-kitsune.alpha.6", apk, 3110006)
 
     private fun download() = ManagerDownload(release, temp.root)
+
+    @Test fun startupUsesOnlyBoundedLocalDataAndRequiresAnExactReleaseMatch() {
+        val name = download().file.name
+        val saved = requireNotNull(SavedDownload.parse(name, 44000L))
+        assertEquals(20, saved.percent)
+        assertEquals(true, saved.matches(release))
+        assertEquals(false, saved.matches(release.copy(code = 3110007)))
+        assertEquals(false, saved.matches(release.copy(apk = apk.copy(size = size + 1))))
+        assertEquals(false, saved.matches(release.copy(apk = apk.copy(digest = "sha256:${"1".repeat(64)}"))))
+        for (invalid in listOf("../$name", name.uppercase(), "$name.tmp", name.replace("-3110006-", "-03110006-"))) {
+            assertEquals(null, SavedDownload.parse(invalid, 1))
+        }
+        assertEquals(null, SavedDownload.parse(name, size + 1))
+    }
 
     @Test
     fun notesComeFromTheResolvedReleaseAndMayBeMissing() {

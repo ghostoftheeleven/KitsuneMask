@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import dev.kitsunemask.bridge.service.ServiceMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -109,6 +110,23 @@ internal object ManagerUpdateMonitor {
 
     fun history(context: Context) = InstallHistory.read(context.updatePrefs().getString(HISTORY, "").orEmpty())
 
+    // Only a confirmed server can supply a mode. Never reconstruct this from an access decision.
+    fun observedMode(context: Context, mode: ServiceMode?, serverVersion: Int) {
+        context.updatePrefs().edit {
+            putString("lastServiceMode", mode?.name)
+            if (serverVersion == BuildConfig.MANAGER_VERSION_CODE || mode == null) remove("serviceUpdate")
+        }
+    }
+
+    fun showServiceUpdate(context: Context) = context.updatePrefs().getBoolean("serviceUpdate", false)
+
+    fun previousMode(context: Context): ServiceMode? {
+        val saved = context.updatePrefs().getString("lastServiceMode", null)
+        return ServiceMode.entries.firstOrNull { it.name == saved }
+    }
+
+    fun dismissServiceUpdate(context: Context) = context.updatePrefs().edit { remove("serviceUpdate") }
+
     fun enabled(context: Context) = context.updatePrefs().getBoolean(ENABLED, false)
 
     fun allowed(context: Context): Boolean {
@@ -130,6 +148,9 @@ internal object ManagerUpdateMonitor {
         if (old != updated) {
             prefs.edit {
                 putString(HISTORY, updated)
+                if (InstallHistory.read(old).firstOrNull()?.code?.let { it < current.code } == true) {
+                    putBoolean("serviceUpdate", true)
+                }
                 remove(LAST_STATUS)
                 remove(CHECKED_AT)
                 remove(PENDING)

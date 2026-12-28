@@ -40,6 +40,7 @@ fun SettingsArrow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     leadingContent: @Composable (() -> Unit)? = null,
+    openFromSearch: Boolean = false,
     onClick: () -> Unit
 ) {
     ListItem(
@@ -48,7 +49,7 @@ fun SettingsArrow(
         leadingContent = leadingContent,
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = modifier.clickable(onClick = onClick)
+        modifier = modifier.searchableSetting(title, summary, onClick.takeIf { openFromSearch }).clickable(onClick = onClick)
     )
 }
 
@@ -66,7 +67,7 @@ fun SettingsSwitch(
         supportingContent = summary?.takeIf { it.isNotEmpty() }?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = modifier.toggleable(
+        modifier = modifier.searchableSetting(title, summary).toggleable(
             value = checked,
             enabled = enabled,
             role = Role.Switch,
@@ -94,7 +95,8 @@ fun SettingsDropdown(
             if (currentSummary.isNotEmpty()) Text(currentSummary, style = MaterialTheme.typography.bodyMedium)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = modifier.clickable(enabled = enabled, onClick = { showDialog = true })
+        modifier = modifier.searchableSetting(title, summary ?: items.getOrNull(selectedIndex))
+            .clickable(enabled = enabled, onClick = { showDialog = true })
     )
 
     if (showDialog) {

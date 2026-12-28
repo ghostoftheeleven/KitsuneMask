@@ -1,6 +1,24 @@
 package com.topjohnwu.magisk.ui.settings
 
 import android.webkit.URLUtil
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.topjohnwu.magisk.ui.component.SettingSearch
+import com.topjohnwu.magisk.ui.component.LocalSettingSearch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -46,7 +64,9 @@ import com.topjohnwu.magisk.ui.component.SettingsArrow
 import com.topjohnwu.magisk.ui.component.SettingsDropdown
 import com.topjohnwu.magisk.ui.component.SettingsSwitch
 import com.topjohnwu.magisk.ui.component.SmallTitle
-import com.topjohnwu.magisk.ui.component.onlyHorizontal
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.topjohnwu.magisk.ui.component.rememberBiometricAuth
 import com.topjohnwu.magisk.ui.component.rememberNotificationPermissionLauncher
 import com.topjohnwu.magisk.ui.component.verticalScrollbar
@@ -142,103 +162,129 @@ fun SettingsContent(
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val scrollState = rememberScrollState()
+    val search = remember { SettingSearch() }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var jumped by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val results = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = searching || jumped,
+        onBackCompleted = {
+            searching = jumped
+            jumped = false
+        },
+    )
 
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(CoreR.string.settings)) },
+                title = {
+                    if (searching) {
+                        TextField(
+                            value = query,
+                            onValueChange = {
+                                query = it
+                                results.requestScrollToItem(0)
+                            },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(CoreR.string.hide_search)) },
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        )
+                        LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+                    } else Text(stringResource(CoreR.string.settings))
+                },
+                actions = {
+                    IconButton(onClick = {
+                        if (searching) {
+                            query = ""
+                            results.requestScrollToItem(0)
+                        }
+                        jumped = false
+                        searching = !searching
+                    }) {
+                        if (searching) Icon(Icons.Default.Close, stringResource(CoreR.string.close))
+                        else Icon(Icons.Default.Search, stringResource(CoreR.string.km7_search_settings))
+                    }
+                },
                 scrollBehavior = scrollBehavior
             )
         }
     ) { padding ->
         // Without root, the Magisk and Superuser sections are hidden, so move the
         // App section to the second column to avoid leaving it empty.
-        // Each section emits a title and a card, so wrap them in a Column to keep them together
+        val appSection: @Composable () -> Unit = {
+            Column {
+                AppSettingsSection(
+                    uiState = uiState,
+                    onUpdateChannelSelected = onUpdateChannelSelected,
+                    onOpenCustomUrlDialog = onOpenCustomUrlDialog,
+                    onToggleDoh = onToggleDoh,
+                    onToggleCheckUpdate = onToggleCheckUpdate,
+                    onOpenDownloadPathDialog = onOpenDownloadPathDialog,
+                    onToggleRandomPackageName = onToggleRandomPackageName,
+                )
+            }
+        }
         AdaptiveColumns(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(padding).consumeWindowInsets(padding)
+                .focusProperties { onEnter = { if (searching) cancelFocusChange() } }
+                .then(if (searching) Modifier.clearAndSetSemantics {} else Modifier)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .consumeWindowInsets(padding)
-                .padding(padding.onlyHorizontal())
                 .verticalScrollbar(
                     scrollState,
-                    contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding() + 12.dp,
-                        bottom = padding.calculateBottomPadding() + 12.dp,
-                    ),
+                    contentPadding = PaddingValues(vertical = 12.dp),
                 )
                 .verticalScroll(scrollState)
-                .padding(
-                    start = 16.dp,
-                    top = padding.calculateTopPadding() + 12.dp,
-                    end = 16.dp,
-                    bottom = padding.calculateBottomPadding() + 12.dp,
-                ),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             spacing = 16.dp,
             first = {
-                Column {
-                    CustomizationSection(
-                        uiState = uiState,
-                        onOpenSystemLocale = onOpenSystemLocale,
-                        onLanguageSelected = onLanguageSelected,
-                        onColorModeSelected = onColorModeSelected,
-                    )
-                }
-                Column { ManagerTools() }
-                Column { com.topjohnwu.magisk.ui.home.ManagerUpdateSettings() }
-                if (uiState.hasRootSections) {
+                CompositionLocalProvider(LocalSettingSearch provides search) {
                     Column {
-                        AppSettingsSection(
+                        CustomizationSection(
                             uiState = uiState,
-                            onUpdateChannelSelected = onUpdateChannelSelected,
-                            onOpenCustomUrlDialog = onOpenCustomUrlDialog,
-                            onToggleDoh = onToggleDoh,
-                            onToggleCheckUpdate = onToggleCheckUpdate,
-                            onOpenDownloadPathDialog = onOpenDownloadPathDialog,
-                            onToggleRandomPackageName = onToggleRandomPackageName,
+                            onOpenSystemLocale = onOpenSystemLocale,
+                            onLanguageSelected = onLanguageSelected,
+                            onColorModeSelected = onColorModeSelected,
                         )
                     }
+                    Column { ManagerTools() }
+                    Column { com.topjohnwu.magisk.ui.home.ManagerUpdateSettings() }
+                    if (uiState.hasRootSections) appSection()
                 }
             },
             second = {
-                if (!uiState.hasRootSections) {
-                    Column {
-                        AppSettingsSection(
-                            uiState = uiState,
-                            onUpdateChannelSelected = onUpdateChannelSelected,
-                            onOpenCustomUrlDialog = onOpenCustomUrlDialog,
-                            onToggleDoh = onToggleDoh,
-                            onToggleCheckUpdate = onToggleCheckUpdate,
-                            onOpenDownloadPathDialog = onOpenDownloadPathDialog,
-                            onToggleRandomPackageName = onToggleRandomPackageName,
-                        )
+                CompositionLocalProvider(LocalSettingSearch provides search) {
+                    if (!uiState.hasRootSections) appSection()
+                    if (uiState.isMagiskInstalled) {
+                        Column {
+                            MagiskSection(
+                                uiState = uiState,
+                                onCreateHosts = onCreateHosts,
+                                onToggleZygisk = onToggleZygisk,
+                                onToggleDenyList = onToggleDenyList,
+                                onNavigateToDenyList = onNavigateToDenyList,
+                            )
+                        }
                     }
-                }
-                if (uiState.isMagiskInstalled) {
-                    Column {
-                        MagiskSection(
-                            uiState = uiState,
-                            onCreateHosts = onCreateHosts,
-                            onToggleZygisk = onToggleZygisk,
-                            onToggleDenyList = onToggleDenyList,
-                            onNavigateToDenyList = onNavigateToDenyList,
-                        )
-                    }
-                }
-                if (uiState.isSuperUserAvailable) {
-                    Column {
-                        SuperuserSection(
-                            uiState = uiState,
-                            onAuthModeSelected = onAuthModeSelected,
-                            onMultiuserModeSelected = onMultiuserModeSelected,
-                            onNamespaceModeSelected = onNamespaceModeSelected,
-                            onNotificationModeSelected = onNotificationModeSelected,
-                            onTimeoutSelected = onTimeoutSelected,
-                            onToggleReauth = onToggleReauth,
-                            onToggleReview = onToggleReview,
-                            onToggleSuRestrict = onToggleSuRestrict,
-                        )
+                    if (uiState.isSuperUserAvailable) {
+                        Column {
+                            SuperuserSection(
+                                uiState = uiState,
+                                onAuthModeSelected = onAuthModeSelected,
+                                onMultiuserModeSelected = onMultiuserModeSelected,
+                                onNamespaceModeSelected = onNamespaceModeSelected,
+                                onNotificationModeSelected = onNotificationModeSelected,
+                                onTimeoutSelected = onTimeoutSelected,
+                                onToggleReauth = onToggleReauth,
+                                onToggleReview = onToggleReview,
+                                onToggleSuRestrict = onToggleSuRestrict,
+                            )
+                        }
                     }
                 }
                 Column {
@@ -252,6 +298,31 @@ fun SettingsContent(
                 }
             },
         )
+        if (searching) {
+            val backup = stringResource(CoreR.string.km6_backup)
+            val terms = stringResource(CoreR.string.km7_backup_terms)
+            val text = query.trim()
+            val matches = search.rows.filter {
+                it.title.contains(text, true) || it.description.contains(text, true) ||
+                    (it.title == backup && terms.contains(text, true))
+            }
+            Surface(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                if (search.rows.isEmpty()) return@Surface
+                LazyColumn(state = results, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (matches.isEmpty()) item { Text(stringResource(CoreR.string.km7_nothing)) }
+                    items(matches) { row ->
+                        SettingsArrow(row.title, summary = row.description.ifBlank { null }) {
+                            if (row.open != null) row.open.invoke()
+                            else {
+                                searching = false
+                                jumped = true
+                                search.highlighted = row
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     when (val dialog = uiState.activeDialog) {
@@ -481,6 +552,7 @@ private fun MagiskSection(
             // DenyList Config
             SettingsArrow(
                 title = stringResource(CoreR.string.settings_denylist_config_title),
+                openFromSearch = true,
                 summary = stringResource(CoreR.string.settings_denylist_config_summary),
                 onClick = onNavigateToDenyList
             )

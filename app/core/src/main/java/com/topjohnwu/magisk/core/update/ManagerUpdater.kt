@@ -29,7 +29,7 @@ import okhttp3.Call
 class ManagerUpdater(private val context: Context) {
     class RateLimit : IOException()
     class NoRelease : IOException()
-    data class Cache(val ready: Boolean = false, val partial: Boolean = false, val percent: Int = 0)
+    data class Cache(val ready: Boolean = false, val saved: SavedDownload? = null)
 
     private companion object {
         // A cancelled request may still be winding down when a retry starts.
@@ -60,6 +60,7 @@ class ManagerUpdater(private val context: Context) {
     private val repo = "${KitsuneRelease.owner}/${KitsuneRelease.repository}"
     private val temporary get() = File(context.cacheDir, "manager-pending")
     private val directory get() = File(context.cacheDir, "manager-updates")
+    private val downloads get() = context.getSharedPreferences("manager_download", Context.MODE_PRIVATE)
 
     private fun <T> read(url: String, offset: Long? = null, parse: (Response) -> T): T {
         val asset = offset != null
@@ -128,6 +129,23 @@ class ManagerUpdater(private val context: Context) {
         ManagerPolicy.resolve(entry, properties)
     }
 
+    /** Storage only: startup should work even with both automatic checks disabled. */
+    suspend fun pending(): SavedDownload? = withContext(Dispatchers.IO) {
+        storage.withLock {
+            val installed = installedCode()
+            val last = downloads.getString("pending", null)
+            if (last != null && SavedDownload.parse(last, 0) != null) {
+                val saved = SavedDownload.parse(last, File(temporary, last).length())
+                if (saved != null && saved.code > installed) return@withLock saved
+            }
+            // Alpha 6 already used the same file names, but did not store a marker.
+            temporary.listFiles().orEmpty().filter { it.isFile }.sortedByDescending { it.lastModified() }
+                .firstNotNullOfOrNull { file ->
+                    SavedDownload.parse(file.name, file.length())?.takeIf { it.code > installed && it.bytes > 0 }
+                }
+        }
+    }
+
     /** Foreground only. A background metadata check never changes the APK cache. */
     suspend fun cache(release: ManagerRelease) = withContext(Dispatchers.IO) {
         storage.withLock {
@@ -135,20 +153,26 @@ class ManagerUpdater(private val context: Context) {
             val saved = File(directory, "${release.hash}.apk")
             val pending = ManagerDownload(release, temporary)
             directory.listFiles()?.filter { !newer || it != saved }?.forEach { it.delete() }
-            temporary.listFiles()?.filter { !newer || it != pending.file }?.forEach { it.delete() }
+            temporary.listFiles()?.filter { (!newer || it != pending.file) && SavedDownload.parse(it.name, 0) != null }
+                ?.forEach { it.delete() }
+            if (!newer || downloads.getString("pending", null) != pending.file.name) {
+                downloads.edit().remove("pending").apply()
+            }
             if (!newer) return@withLock Cache()
             if (saved.isFile) {
                 verifySaved(release) { ensureActive() }
                 return@withLock Cache(ready = true)
             }
-            Cache(partial = pending.offset > 0L, percent = pending.percentage)
+            Cache(saved = SavedDownload.parse(pending.file.name, pending.offset)?.takeIf { it.bytes > 0 })
         }
     }
 
-    suspend fun discard(release: ManagerRelease) = withContext(Dispatchers.IO) {
+    suspend fun discard(saved: SavedDownload) = withContext(Dispatchers.IO) {
         storage.withLock {
-            val file = ManagerDownload(release, temporary).file
+            require(SavedDownload.parse(saved.name, saved.bytes) == saved)
+            val file = File(temporary, saved.name)
             if (file.exists() && !file.delete()) throw IOException("Cannot discard pending APK")
+            if (downloads.getString("pending", null) == saved.name) downloads.edit().remove("pending").apply()
         }
     }
 
@@ -176,15 +200,17 @@ class ManagerUpdater(private val context: Context) {
             apk.packageName, apk.versionName, PackageInfoCompat.getLongVersionCode(apk), apk.signer())
     }
 
-    suspend fun download(release: ManagerRelease, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun download(release: ManagerRelease, progress: (Long, Boolean) -> Unit) = withContext(Dispatchers.IO) {
         storage.withLock {
             require(release.code > installedCode())
             val folder = directory
             if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot create update cache")
             if (!temporary.isDirectory && !temporary.mkdirs()) throw IOException("Cannot create download cache")
             val pending = ManagerDownload(release, temporary)
+            downloads.edit().putString("pending", pending.file.name).apply()
             try {
                 var offset = pending.offset
+                val resuming = offset > 0L
                 if (offset < release.apk.size) {
                     fun fetch(): Boolean = read(release.apk.url, offset) { response ->
                         ensureActive()
@@ -194,7 +220,7 @@ class ManagerUpdater(private val context: Context) {
                             response.body.contentLength(), response.body.byteStream()
                         ) {
                             ensureActive()
-                            progress(it)
+                            progress(pending.offset, resuming && response.code == 200)
                         }
                         true
                     }
@@ -209,6 +235,7 @@ class ManagerUpdater(private val context: Context) {
                 if (!pending.file.renameTo(File(folder, "${release.hash}.apk"))) {
                     throw IOException("Cannot save update")
                 }
+                downloads.edit().remove("pending").apply()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -216,6 +243,7 @@ class ManagerUpdater(private val context: Context) {
                 throw e
             } catch (e: Exception) {
                 pending.file.delete()
+                downloads.edit().remove("pending").apply()
                 throw e
             }
         }

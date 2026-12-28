@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun ShizukuHistory(modifier: Modifier = Modifier) {
+internal fun ShizukuHistory(modifier: Modifier = Modifier, client: ClientAppInfo? = null, clearClient: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(context) { ServiceClient.start(context) }
     val history by ServiceClient.historyState.collectAsStateWithLifecycle()
@@ -67,10 +67,10 @@ internal fun ShizukuHistory(modifier: Modifier = Modifier) {
     var mode by rememberSaveable { mutableStateOf<ServiceMode?>(null) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val events = remember(history.events, labels, query, mode) {
+    val events = remember(history.events, labels, query, mode, client) {
         val term = query.trim()
         history.events.filter {
-            (mode == null || it.mode == mode) &&
+            (client == null || client.includes(it)) && (mode == null || it.mode == mode) &&
                 (it.pkg.contains(term, true) || labels[it.pkg].orEmpty().contains(term, true))
         }
     }
@@ -83,6 +83,10 @@ internal fun ShizukuHistory(modifier: Modifier = Modifier) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (history.events.isNotEmpty() || history.failed) {
+                    if (client != null) TextButton(onClick = clearClient) {
+                        Text(client.pkg, Modifier.weight(1f))
+                        Icon(Icons.Default.Close, stringResource(R.string.km_history_reset_search))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             modifier = Modifier.weight(1f),
@@ -103,7 +107,7 @@ internal fun ShizukuHistory(modifier: Modifier = Modifier) {
                             Icon(Icons.Default.Delete, stringResource(R.string.km_history_clear))
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (choice in listOf(null, ServiceMode.ADB, ServiceMode.ROOT)) {
                             FilterChip(
                                 selected = choice == mode,
@@ -142,6 +146,7 @@ internal fun ShizukuHistory(modifier: Modifier = Modifier) {
                     confirmClear = false
                     query = ""
                     mode = null
+                    clearClient()
                     scope.launch { ServiceClient.clearHistory() }
                 }) { Text(stringResource(R.string.km_history_clear), color = MaterialTheme.colorScheme.error) }
             },
@@ -200,7 +205,7 @@ private fun modeName(mode: ServiceMode?) = stringResource(
 )
 
 @Composable
-private fun eventTitle(event: PermissionEvent): String = when (event.action) {
+internal fun eventTitle(event: PermissionEvent): String = when (event.action) {
     AccessAction.GRANTED -> {
         val duration = when (event.durationMs) {
             300_000L -> R.string.km_service_grant_5m

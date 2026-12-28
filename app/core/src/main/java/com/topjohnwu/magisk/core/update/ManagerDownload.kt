@@ -5,6 +5,28 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 
+/** Local display metadata only. It never supplies a network address or authorizes installation. */
+data class SavedDownload private constructor(
+    val name: String, val tag: String, val code: Int, val size: Long, val hash: String, val bytes: Long,
+) {
+    val percent get() = (bytes * 100 / size).toInt()
+    fun matches(release: ManagerRelease) = tag == release.tag && code == release.code &&
+        size == release.apk.size && hash == release.hash
+
+    companion object {
+        private val pattern = Regex("""(v[0-9.]+-kitsune[.a-z0-9]*)-(\d{1,10})-(\d{1,9})-([0-9a-f]{64})\.part\.apk""")
+
+        fun parse(name: String, bytes: Long): SavedDownload? {
+            if (name.length > 255) return null
+            val (tag, id, total, hash) = pattern.matchEntire(name)?.destructured ?: return null
+            val code = id.toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val size = total.toLong().takeIf { it in 1..128L * 1024 * 1024 } ?: return null
+            if (bytes !in 0..size || name != "$tag-$code-$size-$hash.part.apk") return null
+            return SavedDownload(name, tag, code, size, hash, bytes)
+        }
+    }
+}
+
 /**
  * Partial bytes live outside the FileProvider directory, keyed by the resolved
  * release. No redirect URL or other temporary credential is persisted.

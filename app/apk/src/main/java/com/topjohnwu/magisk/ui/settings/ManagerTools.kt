@@ -66,12 +66,14 @@ internal fun ManagerTools() {
     ToolCard {
         SettingsArrow(
             title = stringResource(R.string.km6_backup),
+            openFromSearch = true,
             summary = stringResource(R.string.km6_backup_summary),
             leadingContent = { Icon(Icons.Outlined.Backup, null) },
         ) { navigator.push(Route.Backup) }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
         SettingsArrow(
             title = stringResource(R.string.km6_diagnostics),
+            openFromSearch = true,
             summary = stringResource(R.string.km6_diag_summary),
             leadingContent = { Icon(Icons.Outlined.MonitorHeart, null) },
         ) { navigator.push(Route.Diagnostics) }

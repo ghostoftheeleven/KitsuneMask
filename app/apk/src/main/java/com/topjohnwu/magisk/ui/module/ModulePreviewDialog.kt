@@ -194,7 +194,9 @@ private fun PreviewBody(report: ModuleInspection) {
             )
         }
         if (report.incomplete) Text(stringResource(R.string.km_modules_partial), color = colors.error)
-        if (!report.canInstall) {
+        if (report.inventoryError) {
+            Text(stringResource(R.string.km7_inventory_conflict), color = colors.error)
+        } else if (!report.canInstall) {
             Text(stringResource(R.string.km_modules_unavailable), style = type.bodySmall)
         } else {
             Text(stringResource(R.string.km_modules_warning), style = type.bodySmall)

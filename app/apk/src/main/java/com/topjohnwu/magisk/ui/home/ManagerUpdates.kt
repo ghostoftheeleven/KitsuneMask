@@ -10,6 +10,7 @@ import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.update.ManagerRelease
 import com.topjohnwu.magisk.core.update.ManagerUpdater
+import com.topjohnwu.magisk.core.update.SavedDownload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -23,15 +24,18 @@ import java.io.IOException
 class UpdateFileProvider : FileProvider()
 
 class ManagerUpdates(private val scope: CoroutineScope) {
-    enum class Phase { IDLE, CHECKING, CURRENT, AHEAD, AVAILABLE, DOWNLOADING, READY, VERIFYING }
+    enum class Phase { IDLE, SAVED, CHECKING, CURRENT, AHEAD, AVAILABLE, DOWNLOADING, READY, VERIFYING }
 
     data class State(
         val phase: Phase = Phase.IDLE,
         val release: ManagerRelease? = null,
         val progress: Int = 0,
         val error: Int? = null,
-        val partial: Boolean = false,
+        val saved: SavedDownload? = null,
+        val bytes: Long = 0L,
+        val notice: Int? = null,
     ) {
+        val partial get() = saved != null && (phase == Phase.AVAILABLE || phase == Phase.SAVED)
         val busy get() = phase == Phase.CHECKING || phase == Phase.DOWNLOADING || phase == Phase.VERIFYING
     }
 
@@ -42,7 +46,21 @@ class ManagerUpdates(private val scope: CoroutineScope) {
     private var beforeCheck = State()
 
     init {
-        if (Config.managerUpdates) check()
+        scope.launch {
+            val saved = try {
+                source.pending()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (current.value.phase != Phase.IDLE) return@launch
+            if (saved != null) {
+                current.value = if (saved.bytes > 0) State(Phase.SAVED, progress = saved.percent, saved = saved)
+                else State(notice = R.string.km7_cache_cleared)
+            }
+            if (Config.managerUpdates) check()
+        }
     }
 
     fun checkNotification() {
@@ -51,7 +69,9 @@ class ManagerUpdates(private val scope: CoroutineScope) {
         ) check()
     }
 
-    fun check() {
+    fun check() = check(resume = false)
+
+    private fun check(resume: Boolean) {
         val previous = current.value
         if (previous.busy) return
         beforeCheck = previous
@@ -81,7 +101,17 @@ class ManagerUpdates(private val scope: CoroutineScope) {
                     release.code == BuildConfig.MANAGER_VERSION_CODE -> Phase.CURRENT
                     else -> Phase.AHEAD
                 }
-                current.value = State(phase, release, cache.percent, partial = cache.partial)
+                val old = previous.saved
+                val notice = when {
+                    old != null && !old.matches(release) -> R.string.km7_new_release
+                    old != null && !cache.ready && cache.saved == null -> R.string.km7_cache_cleared
+                    previous.notice == R.string.km7_cache_cleared && cache.saved == null && !cache.ready -> previous.notice
+                    else -> null
+                }
+                current.value = State(phase, release, cache.saved?.percent ?: 0, saved = cache.saved, notice = notice)
+                if (resume && phase == Phase.AVAILABLE && old?.matches(release) == true && cache.saved != null) {
+                    transfer(current.value, release)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -93,15 +123,25 @@ class ManagerUpdates(private val scope: CoroutineScope) {
 
     fun download() {
         val state = current.value
+        if (state.partial) return check(resume = true)
         val release = state.release ?: return
         if (state.phase != Phase.AVAILABLE) return
-        current.value = state.copy(phase = Phase.DOWNLOADING, error = null)
+        transfer(state, release)
+    }
+
+    private fun transfer(state: State, release: ManagerRelease) {
+        current.value = state.copy(phase = Phase.DOWNLOADING, error = null, bytes = state.saved?.bytes ?: 0L)
         work = scope.launch {
             try {
-                source.download(release) { percent ->
-                    current.update { if (it.phase == Phase.DOWNLOADING) it.copy(progress = percent) else it }
+                source.download(release) { bytes, restarted ->
+                    current.update {
+                        if (it.phase == Phase.DOWNLOADING) it.copy(
+                            progress = (bytes * 100 / release.apk.size).toInt(), bytes = bytes,
+                            notice = if (restarted) R.string.km7_full_response else it.notice,
+                        ) else it
+                    }
                 }
-                current.value = State(Phase.READY, release)
+                current.value = State(Phase.READY, release, notice = current.value.notice)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -118,7 +158,8 @@ class ManagerUpdates(private val scope: CoroutineScope) {
                 } catch (_: Exception) {
                     ManagerUpdater.Cache()
                 }
-                current.value = State(Phase.AVAILABLE, release, cache.percent, error, cache.partial)
+                current.value = State(Phase.AVAILABLE, release, cache.saved?.percent ?: 0, error, cache.saved,
+                    notice = current.value.notice)
             }
         }
     }
@@ -126,23 +167,39 @@ class ManagerUpdates(private val scope: CoroutineScope) {
     fun cancel() {
         val state = current.value
         if (state.phase != Phase.CHECKING && state.phase != Phase.DOWNLOADING) return
-        work?.cancel()
+        val cancelled = work
+        cancelled?.cancel()
         source.cancelRequest()
-        current.value = if (state.phase == Phase.CHECKING) beforeCheck else state.copy(
-            phase = Phase.AVAILABLE,
-            partial = state.progress > 0 || state.partial,
-        )
+        if (state.phase == Phase.CHECKING) {
+            current.value = beforeCheck
+            return
+        }
+        val release = state.release ?: return
+        current.value = State(Phase.VERIFYING, release)
+        work = scope.launch {
+            cancelled?.join()
+            current.value = try {
+                val cache = source.cache(release)
+                State(if (cache.ready) Phase.READY else Phase.AVAILABLE, release,
+                    cache.saved?.percent ?: 0, saved = cache.saved, notice = state.notice)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                State(Phase.AVAILABLE, release, error = R.string.km_update_rejected)
+            }
+        }
     }
 
     fun discard() {
         val state = current.value
-        val release = state.release ?: return
-        if (!state.partial || state.phase != Phase.AVAILABLE) return
+        val saved = state.saved ?: return
+        val release = state.release
+        if (!state.partial) return
         current.value = state.copy(phase = Phase.VERIFYING, error = null)
         work = scope.launch {
             current.value = try {
-                source.discard(release)
-                State(Phase.AVAILABLE, release)
+                source.discard(saved)
+                if (release != null) State(Phase.AVAILABLE, release) else State()
             } catch (_: IOException) {
                 state.copy(error = R.string.km6_update_discard_error)
             }

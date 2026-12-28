@@ -15,12 +15,33 @@ data class PortableSettings(
     val color: Int,
     val checkAtStartup: Boolean,
     val modules: List<ModuleRecord> = emptyList(),
+    val inventoryRead: Boolean = true,
 ) {
     fun withChoices(source: PortableSettings, language: Boolean, appearance: Boolean, updates: Boolean) = copy(
         language = if (language) source.language else this.language,
         color = if (appearance) source.color else color,
         checkAtStartup = if (updates) source.checkAtStartup else checkAtStartup,
     )
+}
+
+data class InventoryDiff(
+    val changed: List<Pair<ModuleRecord, ModuleRecord>>,
+    val backupOnly: List<ModuleRecord>,
+    val deviceOnly: List<ModuleRecord>,
+    val unchanged: List<ModuleRecord>,
+) {
+    companion object {
+        fun compare(backup: PortableSettings, device: PortableSettings): InventoryDiff? {
+            if (!backup.inventoryRead || !device.inventoryRead) return null
+            val local = device.modules.associateBy { it.id }
+            val saved = backup.modules.associateBy { it.id }
+            if (local.size != device.modules.size || saved.size != backup.modules.size) return null
+            val pairs = backup.modules.mapNotNull { old -> local[old.id]?.let { old to it } }
+            val (same, changed) = pairs.partition { (a, b) -> a.code == b.code && a.version == b.version }
+            return InventoryDiff(changed, backup.modules.filterNot { it.id in local },
+                device.modules.filterNot { it.id in saved }, same.map { it.first })
+        }
+    }
 }
 
 /** Explicit, versioned allowlist. No general preference or database import. */
@@ -41,9 +62,17 @@ object SettingsArchive {
             ?: error("Unsupported locale")
     }
 
+    fun validInventory(records: List<ModuleRecord>): Boolean = try {
+        validate(PortableSettings("", 0, false, records))
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
     private fun validate(s: PortableSettings) {
         require(s.language.isEmpty() || tagPattern.matches(s.language))
         require(s.color in 0..5 && s.modules.size <= MAX_MODULES)
+        require(s.inventoryRead || s.modules.isEmpty())
         require(s.modules.distinctBy { it.id }.size == s.modules.size)
         s.modules.forEach { module ->
             require(idPattern.matches(module.id) && module.id != "." && module.id != "..")
@@ -60,7 +89,8 @@ object SettingsArchive {
         JsonWriter.of(buffer).use { writer ->
             writer.beginObject()
             writer.name("format").value(FORMAT)
-            writer.name("schema").value(1L)
+            writer.name("schema").value(2L)
+            writer.name("inventoryRead").value(s.inventoryRead)
             writer.name("language").value(s.language)
             writer.name("colorMode").value(s.color.toLong())
             writer.name("checkAtStartup").value(s.checkAtStartup)
@@ -135,10 +165,12 @@ object SettingsArchive {
             var color: Int? = null
             var updates: Boolean? = null
             var modules: List<ModuleRecord>? = null
+            var inventoryRead: Boolean? = null
             reader.fields { key ->
                 when (key) {
                     "format" -> format = reader.stringValue()
                     "schema" -> schema = reader.number()
+                    "inventoryRead" -> inventoryRead = reader.nextBoolean()
                     "language" -> language = reader.stringValue()
                     "colorMode" -> color = reader.number()
                     "checkAtStartup" -> updates = reader.nextBoolean()
@@ -155,9 +187,15 @@ object SettingsArchive {
                     else -> error("Unknown backup field")
                 }
             }
-            require(reader.peek() == JsonReader.Token.END_DOCUMENT && format == FORMAT && schema == 1)
+            require(reader.peek() == JsonReader.Token.END_DOCUMENT && format == FORMAT)
+            val records = requireNotNull(modules)
+            val complete = when (schema) {
+                1 -> { require(inventoryRead == null); records.isNotEmpty() }
+                2 -> requireNotNull(inventoryRead)
+                else -> error("Unsupported backup schema")
+            }
             return PortableSettings(
-                requireNotNull(language), requireNotNull(color), requireNotNull(updates), requireNotNull(modules)
+                requireNotNull(language), requireNotNull(color), requireNotNull(updates), records, complete
             ).also(::validate)
         }
     }

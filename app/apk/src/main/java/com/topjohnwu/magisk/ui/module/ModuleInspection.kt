@@ -31,6 +31,7 @@ internal data class ModuleInspection(
     val change: ModuleChange = ModuleChange.NEW,
     val conflicts: List<String> = emptyList(),
     val incomplete: Boolean = false,
+    val inventoryError: Boolean = false,
 )
 
 internal data class ApprovedModule(
@@ -65,9 +66,15 @@ internal class ModuleInspectionSession {
             ModuleInspection(archive, name, file.length())
         }
         val manifest = preview.archive.manifest ?: return preview
-        if (!Info.env.isActive || !LocalModule.loaded()) return preview
-        val installed = LocalModule.installed()
+        val installed = when (val inventory = LocalModule.inventory()) {
+            LocalModule.Inventory.Unavailable -> return preview
+            LocalModule.Inventory.Failed -> return preview.copy(inventoryError = true)
+            is LocalModule.Inventory.Read -> inventory.modules
+        }
         val current = installed.firstOrNull { it.base.name == manifest.id }
+        if (current != null && (!current.metadataRead || current.id != manifest.id)) {
+            return preview.copy(inventoryError = true, conflicts = listOf(current.name.label()))
+        }
         val scanner = ModuleConflicts(preview.archive.targets)
         val warnings = mutableListOf<String>()
         for (module in installed) {
@@ -117,7 +124,8 @@ internal class ModuleInspectionSession {
         val manifest = report.archive.manifest ?: return null
         val action = if (report.installed == null) ModuleOperation.INSTALL else ModuleOperation.UPDATE
         val version = report.installed?.let { "$it → ${manifest.displayVersion}" } ?: manifest.displayVersion
-        val event = ModuleEvent(action, false, manifest.name, version)
+        val event = ModuleEvent(action, false, manifest.name, version,
+            target = ModuleTarget(manifest.id, manifest.id, manifest.version, manifest.code ?: -1))
         val uri = file.toUri()
         approvals[uri] = ApprovedModule(file, event)
         staged = null

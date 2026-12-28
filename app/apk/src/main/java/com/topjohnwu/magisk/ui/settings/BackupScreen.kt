@@ -36,6 +36,7 @@ import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.backup.ModuleRecord
+import com.topjohnwu.magisk.core.backup.InventoryDiff
 import com.topjohnwu.magisk.core.backup.PortableSettings
 import com.topjohnwu.magisk.core.backup.SettingsArchive
 import com.topjohnwu.magisk.core.model.module.LocalModule
@@ -45,6 +46,7 @@ import com.topjohnwu.magisk.ui.component.SettingsSwitch
 import com.topjohnwu.magisk.ui.home.ManagerUpdateMonitor
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -53,12 +55,11 @@ import kotlinx.coroutines.withContext
 private fun portableLanguage() = LocaleSetting.instance.appLocale?.toLanguageTag().orEmpty()
 
 private suspend fun currentSettings(): PortableSettings = withContext(Dispatchers.IO) {
-    val modules = if (Info.env.isActive && LocalModule.loaded()) {
-        LocalModule.installed().map {
-            ModuleRecord(it.id, it.name, it.version, it.versionCode)
-        }
-    } else emptyList()
-    PortableSettings(portableLanguage(), Config.colorMode, Config.managerUpdates, modules)
+    val local = (LocalModule.inventory() as? LocalModule.Inventory.Read)?.modules
+    val records = local?.takeIf { list -> list.all { it.metadataRead } }
+        ?.map { ModuleRecord(it.id, it.name, it.version, it.versionCode) }
+        ?.takeIf(SettingsArchive::validInventory)
+    PortableSettings(portableLanguage(), Config.colorMode, Config.managerUpdates, records.orEmpty(), records != null)
 }
 
 private fun setLanguage(context: Context, value: String) {
@@ -109,7 +110,7 @@ internal fun BackupScreen(onBack: () -> Unit) {
         if (busy) return
         busy = true
         status = 0
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             status = try {
                 task()
                 success
@@ -122,18 +123,37 @@ internal fun BackupScreen(onBack: () -> Unit) {
             }
         }
     }
+    // Android may recreate the screen under the system picker. A background refresh
+    // must not consume the busy flag and discard a returned document URI.
+    var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(reload) {
-        runTask(0, R.string.km6_read_failed) { current = currentSettings() }
+        if (busy) return@LaunchedEffect
+        refreshing = true
+        val before = current
+        try {
+            val settings = currentSettings()
+            if (!busy && current === before) {
+                current = settings
+                if (status == R.string.km6_read_failed) status = 0
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (!busy && current === before) status = R.string.km6_read_failed
+        } finally {
+            refreshing = false
+        }
     }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runTask(R.string.km6_backup_saved, R.string.km6_save_failed) {
-            val settings = currentSettings()
-            withContext(Dispatchers.IO) {
+            // The picker already created the document. Finish this write on rotation.
+            current = withContext(NonCancellable + Dispatchers.IO) {
                 require(uri.scheme == "content")
+                val settings = currentSettings()
                 val bytes = SettingsArchive.encode(settings)
                 requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+                settings
             }
-            current = settings
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -151,8 +171,11 @@ internal fun BackupScreen(onBack: () -> Unit) {
     }
     val from = current
     val to = preview
-    ToolPage(R.string.km6_backup, onBack, if (busy || to != null) null else ({ reload++ })) {
-        if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    var showSame by remember(to) { mutableStateOf(false) }
+    val diff = remember(from, to) { if (to != null && from != null) InventoryDiff.compare(to, from) else null }
+    val loading = busy || refreshing
+    ToolPage(R.string.km6_backup, onBack, if (loading || to != null) null else ({ reload++ })) {
+        if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         val message = status
         if (message != 0) item {
             val success = message == R.string.km6_backup_saved || message == R.string.km6_applied
@@ -164,15 +187,12 @@ internal fun BackupScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(R.string.km6_backup_info), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.km6_excluded), style = MaterialTheme.typography.bodySmall)
-                        if (!Info.env.isActive) {
-                            Text(stringResource(R.string.km6_not_active), style = MaterialTheme.typography.bodySmall)
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(enabled = !busy && from != null, onClick = {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = !loading && from != null, onClick = {
                                 runCatching { create.launch("Kitsune-settings.json") }
                                     .onFailure { status = R.string.km6_no_picker }
                             }) { Text(stringResource(R.string.km6_export)) }
-                            FilledTonalButton(enabled = !busy, onClick = {
+                            FilledTonalButton(enabled = !loading, onClick = {
                                 runCatching { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                                     .onFailure { status = R.string.km6_no_picker }
                             }) { Text(stringResource(R.string.km6_choose)) }
@@ -183,8 +203,8 @@ internal fun BackupScreen(onBack: () -> Unit) {
         }
         if (from != null) {
             item {
-                key(from, to) {
-                    Choices(from, to, busy, onCancel = {
+                key(from.language, from.color, from.checkAtStartup, to) {
+                    Choices(from, to, loading, onCancel = {
                         preview = null
                         status = 0
                     }) { selected ->
@@ -196,31 +216,66 @@ internal fun BackupScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            val inventory = (to ?: from).modules
-            if (inventory.isNotEmpty()) {
+            if (!from.inventoryRead || (to != null && diff == null)) {
                 item {
-                    Text(stringResource(R.string.km6_module_list, inventory.size), style = MaterialTheme.typography.titleMedium)
-                    if (to != null) Text(stringResource(R.string.km6_module_note), style = MaterialTheme.typography.bodySmall)
-                }
-                val installed = from.modules.associateBy { it.id }
-                items(inventory) { item ->
-                    ToolCard {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(item.name, style = MaterialTheme.typography.titleSmall)
-                            Text("${item.id} · ${item.version} (${item.code})", style = MaterialTheme.typography.bodySmall)
-                            if (to != null) {
-                                val local = installed[item.id]
-                                val comparison = when {
-                                    local == null -> stringResource(R.string.km6_not_installed)
-                                    local.code == item.code && local.version == item.version -> stringResource(R.string.km6_unchanged)
-                                    else -> stringResource(R.string.km6_installed, "${local.version} (${local.code})")
-                                }
-                                Text(comparison, color = MaterialTheme.colorScheme.primary)
-                            }
+                    Column {
+                        if (to != null) Text(stringResource(R.string.km7_no_comparison), style = MaterialTheme.typography.titleMedium)
+                        if (to?.inventoryRead == false) Text(stringResource(R.string.km7_unknown_backup))
+                        if (!from.inventoryRead) {
+                            Text(stringResource(if (Info.env.isActive) R.string.km7_read_error else R.string.km7_inactive))
+                            TextButton(enabled = !loading, onClick = { reload++ }) { Text(stringResource(R.string.km7_retry)) }
                         }
                     }
                 }
             }
+            if (diff == null) {
+                val source = to ?: from
+                if (source.inventoryRead) {
+                    item { Text(stringResource(R.string.km6_module_list, source.modules.size)) }
+                    items(source.modules) { InventoryRow(it) }
+                }
+            } else {
+                item { Text(stringResource(R.string.km6_module_note), style = MaterialTheme.typography.bodySmall) }
+                if (diff.changed.isNotEmpty()) {
+                    item { Group(R.string.km7_changed, diff.changed.size) }
+                    items(diff.changed) { (old, local) -> InventoryRow(old, local) }
+                }
+                if (diff.backupOnly.isNotEmpty()) {
+                    item { Group(R.string.km7_backup_only, diff.backupOnly.size) }
+                    items(diff.backupOnly) { InventoryRow(it) }
+                }
+                if (diff.deviceOnly.isNotEmpty()) {
+                    item { Group(R.string.km7_device_only, diff.deviceOnly.size) }
+                    items(diff.deviceOnly) { InventoryRow(it) }
+                }
+                if (diff.unchanged.isNotEmpty()) {
+                    item {
+                        TextButton(onClick = { showSame = !showSame }) {
+                            Text(stringResource(if (showSame) R.string.km7_collapse else R.string.km7_same, diff.unchanged.size))
+                        }
+                    }
+                    if (showSame) items(diff.unchanged) { InventoryRow(it) }
+                } else if (to?.modules.isNullOrEmpty() && from.modules.isEmpty()) {
+                    item { Text(stringResource(R.string.km6_module_list, 0)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Group(title: Int, count: Int) {
+    Text(stringResource(title, count), style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun InventoryRow(record: ModuleRecord, current: ModuleRecord? = null) {
+    ToolCard {
+        Column(Modifier.padding(16.dp)) {
+            Text(record.name, style = MaterialTheme.typography.titleSmall)
+            Text("${record.id} · ${record.version} (${record.code})", style = MaterialTheme.typography.bodySmall)
+            if (current != null) Text(stringResource(R.string.km6_installed, "${current.version} (${current.code})"),
+                color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -267,7 +322,8 @@ private fun Choices(
             if (rows.none { it.second != it.third }) {
                 Text(stringResource(R.string.km6_same), Modifier.padding(horizontal = 16.dp))
             }
-            FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     enabled = !busy && checked.any { it },
                     onClick = { onApply(current.withChoices(next, checked[0], checked[1], checked[2])) },

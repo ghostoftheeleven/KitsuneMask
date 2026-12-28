@@ -53,6 +53,9 @@ private const val LAST_FAILURE = "last_failure"
 
 @get:StringRes
 internal val WirelessFailure.message: Int get() = when (this) {
+    WirelessFailure.WIFI_OFFLINE -> R.string.km7_wifi_offline
+    WirelessFailure.DEBUGGING_OFF -> R.string.km7_debugging_off
+    WirelessFailure.DEVELOPER_OFF -> R.string.km7_developer_off
     WirelessFailure.NOTIFICATIONS -> R.string.km_wifi_notifications
     WirelessFailure.LOCAL_NETWORK -> R.string.km_wifi_permission
     WirelessFailure.OPEN_SETTINGS -> R.string.km_wifi_settings_failed
@@ -130,6 +133,7 @@ internal class ShizukuWirelessPair : BaseService() {
     private var session: WirelessSession? = null
     private var lastPrompt = -1
     private var finished = false
+    private var stopObserving: (() -> Unit)? = null
 
     // The service may start immediately after an app-language change, before
     // Android has propagated the new locale to the application context.
@@ -165,6 +169,10 @@ internal class ShizukuWirelessPair : BaseService() {
         startForeground(NOTIFICATION, notification(message))
         status.value = message
         session = WirelessSession(saved)
+        stopObserving = observeWifi { connected ->
+            if (!connected) finish(WirelessFailure.WIFI_OFFLINE)
+        }
+        if (wifiConnected() == false) return finish(WirelessFailure.WIFI_OFFLINE)
         ServiceClient.start(this)
         scope.launch {
             // Leave headroom under the platform's three-minute shortService limit.
@@ -180,11 +188,13 @@ internal class ShizukuWirelessPair : BaseService() {
         discovery = WirelessDiscovery(
             this,
             onPort = { endpoint, port ->
-                if (port != null) LastDiscovery.state = DiscoveryState.FOUND
-                session?.discovered(endpoint, port)
-                advance()
+                if (!finished) {
+                    if (port != null) LastDiscovery.state = DiscoveryState.FOUND
+                    session?.discovered(endpoint, port)
+                    advance()
+                }
             },
-            onFailure = { finish(WirelessFailure.DISCOVERY) },
+            onFailure = { finish(if (wifiConnected() == false) WirelessFailure.WIFI_OFFLINE else WirelessFailure.DISCOVERY) },
         )
         discovery?.start()
     }
@@ -210,7 +220,9 @@ internal class ShizukuWirelessPair : BaseService() {
                         WirelessService.launch(this@ShizukuWirelessPair, port, command)
                     }
                     // A completed shell command alone does not establish a running service.
-                    if (sent) {
+                    if (!sent && wifiConnected() == false) {
+                        finish(WirelessFailure.WIFI_OFFLINE)
+                    } else if (sent) {
                         current.commandSent()
                         delay(12_000L)
                         finishTimedOut()
@@ -321,8 +333,12 @@ internal class ShizukuWirelessPair : BaseService() {
         if (finished) return
         finished = true
         session = null
+        stopObserving?.invoke()
+        stopObserving = null
         discovery?.close()
-        if (issue == WirelessFailure.DISCOVERY) {
+        if (issue == WirelessFailure.WIFI_OFFLINE) {
+            LastDiscovery.state = DiscoveryState.OFFLINE
+        } else if (issue == WirelessFailure.DISCOVERY) {
             LastDiscovery.state = DiscoveryState.FAILED
         } else if (LastDiscovery.state == DiscoveryState.SEARCHING) {
             LastDiscovery.state = if (issue == null) DiscoveryState.IDLE else DiscoveryState.TIMEOUT
@@ -333,14 +349,17 @@ internal class ShizukuWirelessPair : BaseService() {
         // Detaching can asynchronously repost the last foreground notification,
         // overwriting a result with the same ID on newer Android versions.
         stopForeground(STOP_FOREGROUND_REMOVE)
-        val result = if (started) R.string.km_wifi_started else issue?.message
+        val result = if (started) R.string.km_wifi_started else issue?.takeUnless { it == WirelessFailure.WIFI_OFFLINE }?.message
         if (result != null) {
             runCatching { manager.notify(RESULT, notification(result, done = true)) }
         }
         stopSelf()
     }
 
-    private fun finishTimedOut() = finish(session?.timeout ?: WirelessFailure.SEARCH_TIMEOUT)
+    private fun finishTimedOut() = finish(
+        if (wifiConnected() == false) WirelessFailure.WIFI_OFFLINE
+        else session?.timeout ?: WirelessFailure.SEARCH_TIMEOUT
+    )
     override fun onTimeout(startId: Int) = finishTimedOut()
 
     override fun onDestroy() {

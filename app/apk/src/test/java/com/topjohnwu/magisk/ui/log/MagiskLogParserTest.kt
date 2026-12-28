@@ -8,6 +8,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MagiskLogParserTest {
+    @Test fun combineTextLevelAndTimeAndKeepUnknownRowsSeparate() {
+        val rows = MagiskLogParser.parse(LogSnapshot(LogSource.MANAGER, buffer))
+        val now = 1798761600001L
+        val errors = rows.filter { it.matches("kitsune") && LogLevel.ERROR.accepts(it) && LogPeriod.HOUR.accepts(it, now) }
+        assertEquals("Kitsune: after", errors.single().message)
+        assertFalse(LogPeriod.QUARTER.accepts(errors.single(), now + 900_001))
+        assertTrue(LogPeriod.HOUR.accepts(errors.single(), now + 900_001))
+        val unknown = MagiskLogParser.parse("banner\n13-45 01:02:03.004 1 1 X : unknown")
+        assertTrue(unknown.all { LogLevel.UNKNOWN.accepts(it) && LogPeriod.UNKNOWN.accepts(it, now) })
+        assertFalse(unknown.any(LogLevel.INFO::accepts))
+    }
+
     private val buffer = """
         --------- beginning of main
           1798761599.999  101  102 I Kitsune: before
@@ -32,7 +44,10 @@ class MagiskLogParserTest {
     fun buffersHaveSeparateLocalCutoffsAndFileUsesNeither() {
         assertTrue(LogSource.MANAGER.cutoffKey != LogSource.MAGISK_BUFFER.cutoffKey)
         val snapshot = LogSnapshot(LogSource.MAGISK_BUFFER, buffer)
-        assertEquals(3, MagiskLogParser.parse(snapshot).size)
+        val rows = MagiskLogParser.parse(snapshot)
+        assertEquals(4, rows.size)
+        assertEquals("unrecognised continuation", rows.single(LogLevel.UNKNOWN::accepts).asLogLine())
+        assertEquals(3, MagiskLogParser.parse(snapshot.copy(clearedThrough = 1L)).size)
         assertTrue(MagiskLogParser.parse(snapshot.copy(clearedThrough = Long.MAX_VALUE)).isEmpty())
         val file = LogSnapshot(LogSource.MAGISK_FILE, "12-31 23:59:59.999  8  9 I : started", Long.MAX_VALUE)
         assertEquals("started", MagiskLogParser.parse(file).single().message)

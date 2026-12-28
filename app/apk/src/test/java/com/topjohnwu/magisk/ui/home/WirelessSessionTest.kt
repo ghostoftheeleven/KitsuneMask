@@ -15,6 +15,21 @@ import org.junit.Test
 class WirelessSessionTest {
     private val session = WirelessSession(trySavedKey = false)
 
+    @Test fun liveConditionsOverrideStaleErrorsAndOfflineIsNotARejectedKey() {
+        fun issue(wifi: Boolean?, dev: Boolean?, debug: Boolean?, prompts: Boolean, local: Boolean,
+                  previous: WirelessFailure? = null) = wirelessIssue(wifi, dev, debug, prompts, local, previous)
+        assertEquals(WirelessFailure.WIFI_OFFLINE, issue(false, true, false, true, true, WirelessFailure.SEARCH_TIMEOUT))
+        assertEquals(WirelessFailure.DEVELOPER_OFF, issue(true, false, false, true, true))
+        assertEquals(WirelessFailure.DEBUGGING_OFF, issue(true, true, false, true, true))
+        assertEquals(WirelessFailure.NOTIFICATIONS, issue(true, true, true, false, true))
+        assertEquals(WirelessFailure.LOCAL_NETWORK, issue(true, true, true, true, false))
+        assertNull(issue(null, null, null, true, true, WirelessFailure.LOCAL_NETWORK))
+        assertTrue(trySavedPairing(true, WirelessFailure.WIFI_OFFLINE))
+        assertNull(issue(true, true, true, true, true, WirelessFailure.WIFI_OFFLINE))
+        assertEquals(WirelessFailure.DEBUGGING_OFF, issue(true, true, false, true, true, WirelessFailure.WIFI_OFFLINE))
+        assertEquals(WirelessFailure.LOCAL_NETWORK, issue(true, true, true, true, false, WirelessFailure.WIFI_OFFLINE))
+    }
+
     @Test
     fun quickStartRequiresALocalKeyAndSkipsRejectedPairing() {
         assertFalse(trySavedPairing(false, null))

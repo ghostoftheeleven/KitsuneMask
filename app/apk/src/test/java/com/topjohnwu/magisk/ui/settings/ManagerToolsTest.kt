@@ -1,6 +1,7 @@
 package com.topjohnwu.magisk.ui.settings
 
 import com.topjohnwu.magisk.core.backup.ModuleRecord
+import com.topjohnwu.magisk.core.backup.InventoryDiff
 import com.topjohnwu.magisk.core.backup.PortableSettings
 import com.topjohnwu.magisk.core.backup.SettingsArchive
 import org.junit.Assert.assertEquals
@@ -27,6 +28,23 @@ class ManagerToolsTest {
     }
 
     @Test
+    fun compareBothDirectionsOnlyWhenBothInventoriesAreKnown() {
+        val old = settings.copy(modules = listOf(item.copy(version = "v1", code = 1), item.copy(id = "b")))
+        val current = settings.copy(modules = listOf(item, item.copy(id = "c")))
+        val diff = requireNotNull(InventoryDiff.compare(old, current))
+        assertEquals(listOf(old.modules.first() to item), diff.changed)
+        assertEquals("b", diff.backupOnly.single().id)
+        assertEquals("c", diff.deviceOnly.single().id)
+        val empty = settings.copy(modules = emptyList())
+        assertEquals(2, InventoryDiff.compare(old, empty)?.backupOnly?.size)
+        assertNull(InventoryDiff.compare(old, empty.copy(inventoryRead = false)))
+        fun legacy(input: PortableSettings) = SettingsArchive.decode(SettingsArchive.encode(input)
+            .decodeToString().replace("\"schema\":2,\"inventoryRead\":true", "\"schema\":1").byteInputStream())
+        assertEquals(settings, legacy(settings))
+        assertNull(InventoryDiff.compare(legacy(empty), current))
+    }
+
+    @Test
     fun selectedChangesRetainLocalInventory() {
         val local = PortableSettings("", 3, false)
         val selected = local.withChoices(settings, language = true, appearance = false, updates = true)
@@ -46,7 +64,9 @@ class ManagerToolsTest {
     fun refusesOtherFilesUnknownFieldsAndWrongTypes() {
         val valid = json()
         invalid(valid.replace("manager.settings", "manager.keys"))
-        invalid(valid.replace("\"schema\":1", "\"schema\":99"))
+        invalid(valid.replace("\"schema\":2", "\"schema\":99"))
+        invalid(valid.replace("\"inventoryRead\":true,", ""))
+        invalid(valid.replace("\"inventoryRead\":true", "\"inventoryRead\":false"))
         invalid(valid.replace("\"colorMode\":5", "\"colorMode\":88"))
         invalid(valid.replace("\"colorMode\":5", "\"colorMode\":\"5\""))
         invalid(valid.replace("true", "\"true\""))

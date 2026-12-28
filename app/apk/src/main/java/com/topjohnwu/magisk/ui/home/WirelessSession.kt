@@ -3,11 +3,26 @@ package com.topjohnwu.magisk.ui.home
 /** The only part of a failed attempt kept across launches. Never persist ports or input. */
 internal enum class WirelessFailure {
     NOTIFICATIONS, LOCAL_NETWORK, OPEN_SETTINGS, DISCOVERY, SEARCH_TIMEOUT, SAVED_TIMEOUT,
-    SAVED_REJECTED, CODE_TIMEOUT, PAIRING, CONNECT_TIMEOUT, START, CONFIRMATION;
+    SAVED_REJECTED, CODE_TIMEOUT, PAIRING, CONNECT_TIMEOUT, START, CONFIRMATION,
+    WIFI_OFFLINE, DEBUGGING_OFF, DEVELOPER_OFF;
 
     companion object {
         fun restore(name: String?) = entries.firstOrNull { it.name == name }
     }
+}
+
+internal fun wirelessIssue(
+    wifi: Boolean?, developer: Boolean?, debugging: Boolean?, notifications: Boolean, local: Boolean,
+    previous: WirelessFailure?,
+): WirelessFailure? = when {
+    wifi == false -> WirelessFailure.WIFI_OFFLINE
+    !notifications -> WirelessFailure.NOTIFICATIONS
+    !local -> WirelessFailure.LOCAL_NETWORK
+    developer == false -> WirelessFailure.DEVELOPER_OFF
+    debugging == false -> WirelessFailure.DEBUGGING_OFF
+    previous in listOf(WirelessFailure.NOTIFICATIONS, WirelessFailure.LOCAL_NETWORK, WirelessFailure.DEBUGGING_OFF,
+        WirelessFailure.DEVELOPER_OFF, WirelessFailure.WIFI_OFFLINE) -> null
+    else -> previous
 }
 
 // A local key can exist after an unsuccessful pairing. In that case the next

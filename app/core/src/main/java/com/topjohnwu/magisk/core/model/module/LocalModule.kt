@@ -1,6 +1,7 @@
 package com.topjohnwu.magisk.core.model.module
 
 import com.topjohnwu.magisk.core.Const
+import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.utils.RootUtils
 import com.topjohnwu.superuser.Shell
@@ -8,6 +9,7 @@ import com.topjohnwu.superuser.nio.ExtendedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -86,11 +88,13 @@ data class LocalModule(
         }
     }
 
-    init {
-        runCatching {
-            parseProps(Shell.cmd("dos2unix < $base/module.prop").exec().out)
-        }
+    val metadataRead = runCatching {
+        val result = Shell.cmd("dos2unix < $base/module.prop").exec()
+        parseProps(result.out)
+        result.isSuccess && id.isNotBlank()
+    }.getOrDefault(false)
 
+    init {
         if (id.isEmpty()) {
             id = base.name
         }
@@ -125,12 +129,30 @@ data class LocalModule(
         fun loaded() = RootUtils.fs.getFile(Const.MODULE_PATH).exists()
 
         suspend fun installed() = withContext(Dispatchers.IO) {
-            RootUtils.fs.getFile(Const.MODULE_PATH)
-                .listFiles()
-                .orEmpty()
+            val entries = RootUtils.fs.getFile(Const.MODULE_PATH).listFiles()
+                ?: throw IOException("Cannot read module directory")
+            entries
                 .filter { !it.isFile && !it.isHidden }
                 .map { LocalModule(it) }
                 .sortedBy { it.name.lowercase(Locale.ROOT) }
         }
+
+        suspend fun inventory(): Inventory = withContext(Dispatchers.IO) {
+            try {
+                if (!Info.env.isActive) Inventory.Unavailable
+                else if (!loaded()) Inventory.Failed
+                else Inventory.Read(installed())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Inventory.Failed
+            }
+        }
+    }
+
+    sealed interface Inventory {
+        data object Unavailable : Inventory
+        data object Failed : Inventory
+        data class Read(val modules: List<LocalModule>) : Inventory
     }
 }

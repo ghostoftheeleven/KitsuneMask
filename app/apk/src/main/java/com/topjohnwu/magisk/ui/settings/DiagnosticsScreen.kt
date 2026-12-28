@@ -24,6 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ import com.topjohnwu.magisk.ui.home.shizukuAvailable
 import com.topjohnwu.magisk.ui.home.shizukuDiagnostics
 import com.topjohnwu.magisk.ui.home.updateDiagnostics
 import com.topjohnwu.magisk.ui.module.ModuleHistory
+import com.topjohnwu.magisk.ui.module.labelResource
 import dev.kitsunemask.bridge.service.ServiceClient
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -80,6 +83,7 @@ private fun Context.status(code: String?): String = when (code) {
     "searching" -> getString(R.string.km6_searching)
     "found" -> getString(R.string.km6_found)
     "timeout" -> getString(R.string.km6_timeout)
+    "offline" -> getString(R.string.km7_wifi_offline)
     "failed" -> getString(R.string.km6_failed)
     "success" -> getString(R.string.km6_success)
     "available" -> getString(R.string.km6_available)
@@ -93,6 +97,8 @@ private fun Context.status(code: String?): String = when (code) {
     "remove" -> getString(R.string.km6_remove)
     "restore" -> getString(R.string.km6_restore)
     "disable_all" -> getString(R.string.km6_disable_all)
+    "enable" -> getString(R.string.km7_enable)
+    "disable" -> getString(R.string.km7_disable)
     "request" -> getString(R.string.km6_request)
     "allow" -> getString(R.string.km6_allow)
     "decline" -> getString(R.string.km_history_declined)
@@ -120,7 +126,7 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
     val updates = updateDiagnostics(this@snapshot)
     val modules = ModuleHistory.summary(this@snapshot)
     val access = ServiceClient.historyState.value.events.firstOrNull()
-    val installed = if (Info.env.isActive && LocalModule.loaded()) LocalModule.installed() else null
+    val installed = (LocalModule.inventory() as? LocalModule.Inventory.Read)?.modules
     section(R.string.km6_device) {
         row(R.string.km6_system, "${DiagnosticsPolicy.version(Build.VERSION.RELEASE) ?: "—"} (API ${Build.VERSION.SDK_INT})")
         row(R.string.km6_kernel, kernelVersion)
@@ -147,6 +153,7 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
         row(R.string.km6_shz_notifications, status(service["promptNotifications"]))
         row(R.string.km6_local_network, status(service["localNetwork"]))
         row(R.string.km6_debugging, status(service["wirelessDebugging"]))
+        if (Build.VERSION.SDK_INT >= 30) row(R.string.km7_wifi_label, status(service["wifi"]))
         row(R.string.km6_discovery, status(service["discovery"]))
         val failure = WirelessFailure.restore(service["lastFailure"])
         if (failure != null) row(R.string.km6_failure, getString(failure.message))
@@ -157,7 +164,10 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
         row(R.string.km6_last_check_time, DiagnosticsPolicy.timestamp(updates["manager.lastCheckAt"]))
         row(R.string.km6_background, status(updates["manager.backgroundChecks"]))
         row(R.string.km6_module_action, status(modules.latest ?: "none"))
-        modules.success?.let { row(R.string.km6_module_result, status(if (it) "success" else "failed")) }
+        modules.success?.let { success ->
+            val result = modules.outcome?.labelResource()?.let { getString(it) }
+            row(R.string.km6_module_result, result ?: status(if (success) "success" else "failed"))
+        }
         modules.timeMs?.let { row(R.string.km6_module_time, date.format(Date(it))) }
         if (service.isNotEmpty()) {
             row(R.string.km6_permission, status(access?.action?.wire ?: "none"))
@@ -170,6 +180,7 @@ private suspend fun Context.snapshot(): List<Section> = withContext(Dispatchers.
 @Composable
 internal fun DiagnosticsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val stackValues = LocalWindowInfo.current.containerDpSize.width < 80.dp + 200.dp * LocalDensity.current.fontScale
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
@@ -242,11 +253,19 @@ internal fun DiagnosticsScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(section.title, style = MaterialTheme.typography.titleMedium)
                         for ((label, value) in section.values) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.End)
+                            if (stackValues) {
+                                Column {
+                                    Text(label, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.End)
+                                }
                             }
                         }
                     }

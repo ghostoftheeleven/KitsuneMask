@@ -51,7 +51,7 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var notes by rememberSaveable { mutableStateOf(false) }
-    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var discardName by rememberSaveable { mutableStateOf<String?>(null) }
     LifecycleResumeEffect(updates) {
         updates.checkNotification()
         onPauseOrDispose {}
@@ -76,6 +76,7 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
     val hasUpdate = state.phase == Phase.AVAILABLE || state.phase == Phase.READY
     val label = when (state.phase) {
         Phase.IDLE -> null
+        Phase.SAVED -> stringResource(R.string.km7_saved_apk, state.saved!!.tag.removePrefix("v"))
         Phase.CHECKING -> stringResource(R.string.km_update_checking)
         Phase.CURRENT -> stringResource(R.string.km_update_current)
         Phase.AHEAD -> stringResource(R.string.km_update_ahead)
@@ -94,6 +95,13 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
             color = MaterialTheme.colorScheme.primary,
         )
     }
+    if (state.partial || state.phase == Phase.DOWNLOADING) {
+        val written = if (state.partial) state.saved!!.bytes else state.bytes
+        val total = state.saved?.size ?: release!!.apk.size
+        Text(stringResource(R.string.km7_download_size, Formatter.formatFileSize(context, written),
+            Formatter.formatFileSize(context, total)), style = MaterialTheme.typography.bodyMedium)
+    }
+    state.notice?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
     if (state.busy) {
         val indicator = Modifier.fillMaxWidth().padding(top = 6.dp)
         if (state.phase == Phase.DOWNLOADING) {
@@ -129,7 +137,7 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
                 Text(stringResource(if (state.phase == Phase.CHECKING) android.R.string.cancel else R.string.km6_update_pause))
             }
             Phase.VERIFYING -> Unit
-            Phase.AVAILABLE -> FilledTonalButton(onClick = updates::download) {
+            Phase.SAVED, Phase.AVAILABLE -> FilledTonalButton(onClick = updates::download) {
                 if (state.partial) {
                     Text(stringResource(R.string.km6_update_resume, state.progress))
                 } else {
@@ -162,8 +170,8 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
                 Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.km_update_check))
             }
         }
-        if (state.partial && state.phase == Phase.AVAILABLE) {
-            IconButton(onClick = { confirmDiscard = true }) {
+        if (state.partial) {
+            IconButton(onClick = { discardName = state.saved?.name }) {
                 Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.km6_update_discard))
             }
         }
@@ -192,16 +200,16 @@ internal fun ManagerUpdatePanel(updates: ManagerUpdates, openPage: (String) -> U
             else MarkdownText(release.notes)
         }
     }
-    if (confirmDiscard && state.partial && state.phase == Phase.AVAILABLE) {
+    if (discardName != null && state.partial && discardName == state.saved?.name) {
         MagiskDialog(
-            onDismissRequest = { confirmDiscard = false },
+            onDismissRequest = { discardName = null },
             title = stringResource(R.string.km6_update_discard),
             confirmText = stringResource(android.R.string.ok),
             onConfirm = {
-                confirmDiscard = false
+                discardName = null
                 updates.discard()
             },
-            onDismiss = { confirmDiscard = false },
+            onDismiss = { discardName = null },
         ) { Text(stringResource(R.string.km6_update_discard_message)) }
     }
 }

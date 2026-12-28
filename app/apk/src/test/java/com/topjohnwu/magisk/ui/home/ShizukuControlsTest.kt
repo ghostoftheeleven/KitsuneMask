@@ -12,6 +12,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShizukuControlsTest {
+    @Test fun accessCardOnlyShowsEventsForThisInstallation() {
+        val app = ClientAppInfo("org.test", "Example", 10001, 200L)
+        val event = PermissionEvent(201L, app.pkg, ServiceMode.ADB, AccessAction.GRANTED)
+        assertTrue(app.includes(event))
+        assertFalse(app.includes(event.copy(time = 199L)))
+        assertFalse(app.includes(event.copy(pkg = "org.test.other")))
+        assertFalse(app.copy(uid = 110001).includes(event))
+        assertFalse(app.copy(installedAt = 0L).includes(event))
+    }
+
     @Test
     fun runningLegacyAndMismatchedServicesNeedARestart() {
         val manager = 3110006
@@ -46,7 +56,7 @@ class ShizukuControlsTest {
     @Test
     fun sortingByRecentUsesLastApiUseAndLocalDecisionsOnlyAsDisplayData() {
         val first = ClientAppInfo("test.alpha", "alpha", 10001)
-        val next = ClientAppInfo("test.beta", "Beta", 10002)
+        val next = ClientAppInfo("test.beta", "Beta", 10002, 400L)
         val last = ClientAppInfo("test.gamma", "Gamma", 10003)
         val apps = listOf(last, first, next)
         val grants = listOf(GrantView(last.uid, last.pkg, last.label, false, null, 0, 500L))
@@ -62,6 +72,8 @@ class ShizukuControlsTest {
         val sorted = clientAccess(apps, grants, ClientSort.RECENT, events)
         assertFalse(sorted.first().allowed)
         assertEquals(listOf(600L, 500L, 0L), sorted.map { it.activity })
+        val reinstalled = next.copy(installedAt = 700L)
+        assertEquals(0L, clientAccess(listOf(reinstalled), emptyList(), ClientSort.RECENT, events).single().activity)
         assertEquals(listOf(last), sorted.filter { it.matches("", AccessFilter.ALLOWED) }.map { it.app })
     }
 

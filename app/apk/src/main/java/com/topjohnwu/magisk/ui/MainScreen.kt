@@ -311,7 +311,7 @@ fun MainScreen(
                             if (target >= 0) scope.launch { pagerState.animateScrollToPage(target) }
                         })
                     }
-                    Tab.SHIZUKU -> ShizukuScreen()
+                    Tab.SHIZUKU -> ShizukuScreen(superuserViewModel)
                     Tab.SUPERUSER -> {
                         val activity = LocalActivity.current as? ComponentActivity
                         val vm: SuperuserViewModel = superuserViewModel

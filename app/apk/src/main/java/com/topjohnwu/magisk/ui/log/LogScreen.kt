@@ -7,6 +7,9 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +35,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -71,6 +81,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -109,10 +124,24 @@ fun LogScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var searching by remember(isMagiskLogPage, source) { mutableStateOf(false) }
     var query by remember(isMagiskLogPage, source) { mutableStateOf("") }
+    val compact = isMagiskLogPage &&
+        LocalWindowInfo.current.containerDpSize.width < 240.dp + 160.dp * LocalDensity.current.fontScale
+    var menu by remember(compact, searching) { mutableStateOf(false) }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = searching,
+        onBackCompleted = { searching = false; query = "" },
+    )
     val filter = query.trim()
-    val entries = remember(uiState.magiskLogEntries, filter) {
-        if (filter.isEmpty()) uiState.magiskLogEntries
-        else uiState.magiskLogEntries.filter { it.matches(filter) }
+    var level by remember(source) { mutableStateOf(LogLevel.ALL) }
+    var period by remember(source) { mutableStateOf(LogPeriod.ALL) }
+    var filters by remember(isMagiskLogPage) { mutableStateOf(false) }
+    var export by remember { mutableStateOf<Pair<LogSource, List<MagiskLogEntry>>?>(null) }
+    var confirmExport by remember { mutableStateOf(false) }
+    val filtered = level != LogLevel.ALL || period != LogPeriod.ALL
+    val entries = remember(uiState.magiskLogEntries, filter, level, period, uiState.loading) {
+        val now = System.currentTimeMillis()
+        uiState.magiskLogEntries.filter { it.matches(filter) && level.accepts(it) && period.accepts(it, now) }
     }
     val suLogs = remember(uiState.suLogs, filter) {
         if (filter.isEmpty()) uiState.suLogs.orEmpty()
@@ -125,11 +154,70 @@ fun LogScreen(
     }
     val hasEntries = if (isMagiskLogPage) entries.isNotEmpty() else suLogs.isNotEmpty()
     val saveLog = rememberExternalStoragePermissionLauncher {
-        if (isMagiskLogPage && source != null) viewModel.saveLog(source, entries)
+        export?.let { (origin, rows) -> viewModel.saveLog(origin, rows) }
+        export = null
+    }
+    if (confirmExport) export?.let { (_, rows) ->
+        AlertDialog(
+            onDismissRequest = { export = null; confirmExport = false },
+            title = { Text(stringResource(CoreR.string.km7_export_logs, rows.size)) },
+            text = { Text(stringResource(CoreR.string.km7_private)) },
+            confirmButton = { TextButton(onClick = { confirmExport = false; saveLog() }) {
+                Text(stringResource(CoreR.string.menuSaveLog))
+            } },
+            dismissButton = { TextButton(onClick = { export = null; confirmExport = false }) {
+                Text(stringResource(android.R.string.cancel))
+            } },
+        )
+    }
+    if (filters) {
+        AlertDialog(onDismissRequest = { filters = false },
+            title = { Text(stringResource(CoreR.string.km7_log_filter)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(CoreR.string.km7_log_level))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LogLevel.entries.forEach { option ->
+                            val label = when (option) {
+                                LogLevel.ALL -> CoreR.string.km7_all
+                                LogLevel.ERROR -> CoreR.string.km7_errors
+                                LogLevel.WARNING -> CoreR.string.km7_warn
+                                LogLevel.INFO -> CoreR.string.km7_info
+                                LogLevel.DEBUG -> CoreR.string.km7_debug
+                                LogLevel.UNKNOWN -> CoreR.string.km7_unparsed
+                            }
+                            FilterChip(level == option, onClick = { level = option }, label = { Text(stringResource(label)) })
+                        }
+                    }
+                    Text(stringResource(CoreR.string.km7_log_time))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LogPeriod.entries.forEach { option ->
+                            val label = when (option) {
+                                LogPeriod.ALL -> CoreR.string.km7_all
+                                LogPeriod.QUARTER -> CoreR.string.km7_last15
+                                LogPeriod.HOUR -> CoreR.string.km7_last60
+                                LogPeriod.DAY -> CoreR.string.km7_lastday
+                                LogPeriod.UNKNOWN -> CoreR.string.km7_unparsed
+                            }
+                            FilterChip(period == option, onClick = { period = option }, label = { Text(stringResource(label)) })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { filters = false }) {
+                Text("${stringResource(android.R.string.ok)} · ${entries.size}")
+            } },
+            dismissButton = { TextButton(onClick = {
+                level = LogLevel.ALL
+                period = LogPeriod.ALL
+                query = ""
+                filters = false
+            }) { Text(stringResource(CoreR.string.km7_reset)) } },
+        )
     }
     val textEmptyMessage = when {
         source == null -> CoreR.string.km_logs_read_failed
-        filter.isNotEmpty() -> CoreR.string.km_logs_no_matches
+        filtered || filter.isNotEmpty() -> CoreR.string.km_logs_no_matches
         source == LogSource.MANAGER -> CoreR.string.km_logs_manager_empty
         else -> CoreR.string.km_logs_empty
     }
@@ -162,7 +250,7 @@ fun LogScreen(
                             LaunchedEffect(requester) { requester.requestFocus() }
                         } else {
                             Text(
-                                stringResource(if (hasRoot) CoreR.string.logs else CoreR.string.km_logs_manager),
+                                stringResource(if (hasRoot || compact) CoreR.string.logs else CoreR.string.km_logs_manager),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -170,7 +258,7 @@ fun LogScreen(
                     },
                     actions = {
                         if (!searching) {
-                            IconButton(onClick = viewModel::startLoading, enabled = !uiState.loading) {
+                            if (!compact) IconButton(onClick = viewModel::startLoading, enabled = !uiState.loading) {
                                 Icon(Icons.Default.Refresh, stringResource(CoreR.string.km_logs_refresh))
                             }
                             IconButton(onClick = { searching = true }, enabled = hasEntries) {
@@ -178,7 +266,16 @@ fun LogScreen(
                             }
                         }
                         if (isMagiskLogPage) {
-                            IconButton(onClick = saveLog, enabled = entries.isNotEmpty()) {
+                            IconButton(onClick = { filters = true }, enabled = source != null) {
+                                Icon(Icons.Default.FilterList, stringResource(CoreR.string.km7_log_filter),
+                                    tint = if (filtered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = {
+                                if (source != null) {
+                                    export = source to entries
+                                    confirmExport = true
+                                }
+                            }, enabled = entries.isNotEmpty()) {
                                 Icon(
                                     imageVector = Icons.Default.Download,
                                     contentDescription = stringResource(CoreR.string.menuSaveLog),
@@ -195,13 +292,29 @@ fun LogScreen(
                             } else {
                                 CoreR.string.menuClearLog
                             }
-                            IconButton(
-                                enabled = hasEntries,
-                                onClick = {
-                                    if (!isMagiskLogPage) viewModel.clearSuLog()
-                                    else if (source != null) viewModel.clearTextLog(source)
+                            val canClear = hasEntries && (!isMagiskLogPage || !filtered)
+                            val clear: () -> Unit = {
+                                menu = false
+                                if (!isMagiskLogPage) viewModel.clearSuLog()
+                                else if (source != null) viewModel.clearTextLog(source)
+                            }
+                            if (compact) Box {
+                                IconButton(onClick = { menu = true }) {
+                                    Icon(Icons.Default.MoreVert, stringResource(CoreR.string.km_wifi_more))
                                 }
-                            ) {
+                                DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(CoreR.string.km_logs_refresh)) },
+                                        enabled = !uiState.loading,
+                                        onClick = { menu = false; viewModel.startLoading() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(clearLabel)) },
+                                        enabled = canClear,
+                                        onClick = clear,
+                                    )
+                                }
+                            } else IconButton(enabled = canClear, onClick = clear) {
                                 Icon(Icons.Default.Delete, stringResource(clearLabel))
                             }
                         }
@@ -565,10 +678,10 @@ private fun MagiskLogCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             if (entry.isParsed) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

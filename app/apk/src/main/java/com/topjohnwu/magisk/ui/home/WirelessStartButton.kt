@@ -22,6 +22,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.topjohnwu.magisk.core.R
 import dev.kitsunemask.bridge.WirelessService
 
@@ -49,11 +52,10 @@ internal fun Context.openDeveloperOptions(): Boolean {
 
 @RequiresApi(30)
 @Composable
-internal fun WirelessStartPanel(enabled: Boolean, onStart: () -> Unit, more: @Composable () -> Unit) {
+internal fun WirelessStartPanel(enabled: Boolean, expanded: Boolean, onStart: () -> Unit, more: @Composable () -> Unit) {
     val context = LocalContext.current
     val progress by ShizukuWirelessPair.progress.collectAsStateWithLifecycle()
     val message = progress
-
     fun openSettings() {
         if (!context.openDeveloperOptions()) {
             ShizukuWirelessPair.recordFailure(context, WirelessFailure.OPEN_SETTINGS)
@@ -87,11 +89,24 @@ internal fun WirelessStartPanel(enabled: Boolean, onStart: () -> Unit, more: @Co
         return
     }
 
-    val failure by ShizukuWirelessPair.lastFailure(context).collectAsStateWithLifecycle()
-    val reconnect = remember(context, failure) { trySavedPairing(WirelessService.hasLocalKey(context), failure) }
+    // The service owns the network callback during a search. Request a fresh snapshot
+    // when it finishes, including when Android returns to us as Wi-Fi disconnects.
+    var conditions by remember(context) { mutableStateOf(context.conditions()) }
+    LifecycleResumeEffect(context) {
+        val stop = context.observeWifi { connected -> conditions = context.conditions(connected) }
+        conditions = context.conditions()
+        onPauseOrDispose { stop() }
+    }
+    val previous by ShizukuWirelessPair.lastFailure(context).collectAsStateWithLifecycle()
+    val failure = conditions.issue(previous)
+    val reconnect = remember(context, previous) { trySavedPairing(WirelessService.hasLocalKey(context), previous) }
+    val offline = conditions.wifi == false
+    val needsPermissionSettings = failure == previous &&
+        (failure == WirelessFailure.NOTIFICATIONS || failure == WirelessFailure.LOCAL_NETWORK)
 
-    fun launch() {
+    fun launch(useSaved: Boolean = reconnect) {
         if (!enabled || ShizukuWirelessPair.progress.value != null) return
+        conditions = context.conditions()
         val blocked = context.wirelessBlocker()
         if (blocked != null) {
             ShizukuWirelessPair.recordFailure(context, blocked)
@@ -100,8 +115,8 @@ internal fun WirelessStartPanel(enabled: Boolean, onStart: () -> Unit, more: @Co
         try {
             onStart()
             ShizukuWirelessPair.clearFailure(context)
-            ShizukuWirelessPair.start(context, reconnect)
-            if (!reconnect) openSettings()
+            ShizukuWirelessPair.start(context, useSaved)
+            if (!useSaved || conditions.debugging == false) openSettings()
         } catch (_: RuntimeException) {
             ShizukuWirelessPair.recordFailure(context, WirelessFailure.DISCOVERY)
         }
@@ -110,34 +125,61 @@ internal fun WirelessStartPanel(enabled: Boolean, onStart: () -> Unit, more: @Co
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         launch()
     }
-    val hint = if (reconnect) R.string.km_wifi_saved_hint else R.string.km_wifi_hint
+    val hint = when {
+        failure != null -> failure.message
+        conditions.wifi == null || conditions.debugging == null || conditions.developer == null -> R.string.km7_wifi_unknown
+        previous == WirelessFailure.WIFI_OFFLINE -> R.string.km7_wifi_returned
+        reconnect -> R.string.km_wifi_saved_hint
+        else -> R.string.km_wifi_hint
+    }
+    val action = when {
+        offline -> R.string.km7_wifi_connect
+        failure == WirelessFailure.NOTIFICATIONS -> R.string.km7_notifications
+        failure == WirelessFailure.LOCAL_NETWORK -> R.string.km7_local
+        failure == WirelessFailure.DEVELOPER_OFF || failure == WirelessFailure.DEBUGGING_OFF -> R.string.km_wifi_open_settings
+        failure in listOf(WirelessFailure.SAVED_REJECTED, WirelessFailure.PAIRING, WirelessFailure.CODE_TIMEOUT) ->
+            R.string.km7_new_code
+        failure != null || hint == R.string.km7_wifi_returned -> R.string.km7_retry_search
+        else -> R.string.km_wifi_start
+    }
     Text(
-        stringResource(failure?.message ?: hint),
+        stringResource(hint),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium,
-        color = if (failure != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (failure != null) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurfaceVariant,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             enabled = enabled,
             onClick = dropUnlessResumed {
+                if (offline) {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                    return@dropUnlessResumed
+                }
+                if (failure == WirelessFailure.DEVELOPER_OFF) {
+                    openSettings()
+                    return@dropUnlessResumed
+                }
+                if (needsPermissionSettings || (!conditions.notifications && Build.VERSION.SDK_INT < 33)) {
+                    val settings = if (failure == WirelessFailure.NOTIFICATIONS) {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    } else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+                    runCatching { context.startActivity(settings) }
+                    return@dropUnlessResumed
+                }
                 val missing = buildList {
                     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
                     if (Build.VERSION.SDK_INT >= 37) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
                 }.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                 if (missing.isEmpty()) launch() else permissions.launch(missing.toTypedArray())
             },
-        ) { Text(stringResource(R.string.km_wifi_start)) }
+        ) { Text(stringResource(action)) }
         more()
-        if (failure == WirelessFailure.NOTIFICATIONS || failure == WirelessFailure.LOCAL_NETWORK) {
-            TextButton(onClick = dropUnlessResumed {
-                val settings = if (failure == WirelessFailure.NOTIFICATIONS) {
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                } else {
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
-                }
-                runCatching { context.startActivity(settings) }
-            }) { Text(stringResource(R.string.kitsune_app_details)) }
+    }
+    if (expanded && reconnect && conditions.issue(null) == null) {
+        TextButton(enabled = enabled, onClick = dropUnlessResumed { launch(useSaved = false) }) {
+            Text(stringResource(R.string.km7_new_code))
         }
     }
 }
